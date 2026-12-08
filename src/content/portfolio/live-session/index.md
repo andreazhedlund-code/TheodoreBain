@@ -1,7 +1,7 @@
 ---
 titel: "Live"
-rubrik: "Mix & master – livesession"
-beskrivning: "Platshållare: mixning och mastering av en livesession."
+rubrik: "Mix & master – live session"
+beskrivning: "Placeholder: mixing and mastering of a live session."
 bild: ./bild.jpg
 ar: "2025"
 lank: "#"

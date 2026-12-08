@@ -14,8 +14,8 @@ const [latest, ...rest] = beats;
 const portfolio = (await getPortfolio()).slice(0, 3);
 ---
 
-<Layout title="Beats" description="Theodore Bain – producent. Beats, custom beats, mixning och mastering.">
-	{latest ? <BeatHero beat={latest} sticky /> : <p class="min-h-svh grid place-items-center text-dim">Inga beats än.</p>}
+<Layout title="Beats" description="Theodore Bain – producer. Beats, custom beats, mixing and mastering.">
+	{latest ? <BeatHero beat={latest} sticky /> : <p class="min-h-svh grid place-items-center text-dim">No beats yet.</p>}
 
 	<!-- allt nedanför glider upp som ett ark över vinylen -->
 	<div class="sheet">

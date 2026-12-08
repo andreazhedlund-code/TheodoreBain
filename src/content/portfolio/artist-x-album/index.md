@@ -1,7 +1,7 @@
 ---
 titel: "Artist X"
-rubrik: "Produktion – album"
-beskrivning: "Platshållare: skriv kort vad du gjorde, t.ex. producerade fem spår och mixade hela albumet."
+rubrik: "Production – album"
+beskrivning: "Placeholder: describe what you did, e.g. produced five tracks and mixed the whole album."
 bild: ./bild.jpg
 ar: "2026"
 lank: "#"

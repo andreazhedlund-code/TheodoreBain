@@ -3,15 +3,15 @@ import type { CollectionEntry } from "astro:content";
 import Vinyl from "./Vinyl.astro";
 
 interface Props { beat: CollectionEntry<"beats">; eyebrow?: string; sticky?: boolean }
-const { beat, eyebrow = "Senaste beat", sticky = false } = Astro.props;
+const { beat, eyebrow = "Latest beat", sticky = false } = Astro.props;
 const b = beat.data;
 const meta = [b.bpm && `${b.bpm} BPM`, b.tonart].filter(Boolean).join(" · ");
 ---
 
 <section class:list={["px-6", sticky ? "sticky top-0 h-svh" : "min-h-svh"]} data-beat-hero>
 <div class="h-full min-h-svh flex flex-col items-center justify-center gap-6 pt-20 pb-8 origin-center will-change-transform" data-depth={sticky ? "sticky" : undefined}>
-	<button type="button" class="block w-[min(80vw,52svh,600px)] cursor-pointer" aria-label={b.ljud ? `Spela ${b.titel}` : b.titel} data-play-toggle>
-		<Vinyl label={b.etikett} alt={`${b.titel} – etikett`} interactive />
+	<button type="button" class="block w-[min(80vw,52svh,600px)] cursor-pointer" aria-label={b.ljud ? `Play ${b.titel}` : b.titel} data-play-toggle>
+		<Vinyl vinyl={b.vinyl} label={b.etikett} alt={`${b.titel} – vinyl`} interactive />
 	</button>
 
 	<div class="text-center flex flex-col items-center gap-3">
@@ -20,11 +20,11 @@ const meta = [b.bpm && `${b.bpm} BPM`, b.tonart].filter(Boolean).join(" · ");
 		<div class="flex gap-3 mt-2" data-reveal style="--d:200ms">
 			{b.ljud && (
 				<button type="button" class="btn" data-play-toggle data-play-text>
-					▶ Spela
+					▶ Play
 				</button>
 			)}
 			{b.kopLank && (
-				<a href={b.kopLank} class="btn btn--solid">Köp / leasa <span class="arrow">→</span></a>
+				<a href={b.kopLank} class="btn btn--solid">Buy / lease <span class="arrow">→</span></a>
 			)}
 		</div>
 	</div>
@@ -42,7 +42,7 @@ const meta = [b.bpm && `${b.bpm} BPM`, b.tonart].filter(Boolean).join(" · ");
 		const sync = () => {
 			const playing = !audio.paused;
 			stage.dataset.playing = String(playing);
-			if (label) label.textContent = playing ? "❚❚ Paus" : "▶ Spela";
+			if (label) label.textContent = playing ? "❚❚ Pause" : "▶ Play";
 		};
 		hero.querySelectorAll("[data-play-toggle]").forEach((btn) =>
 			btn.addEventListener("click", () => (audio.paused ? audio.play() : audio.pause()))

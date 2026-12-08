@@ -1,0 +1,52 @@
+---
+import Layout from "../layouts/Layout.astro";
+import Faq from "../components/Faq.astro";
+import { kontakt, sociala, tjanster } from "../data/sajt";
+---
+
+<Layout title="Contact" description="Book custom beats, mixing or mastering with Theodore Bain.">
+	<section class="pt-28 pb-16 px-5 md:px-10">
+		<p class="label text-dim" data-reveal>Contact · Booking</p>
+		<h1 class="display h-mega mt-10" data-reveal style="--d:80ms">Say hello</h1>
+
+		<div class="grid md:grid-cols-2 gap-12 mt-12">
+			<div class="flex flex-col gap-6 items-start" data-reveal style="--d:150ms">
+				<a href={`mailto:${kontakt.epost}`} class="display text-[clamp(1.75rem,3.6vw,3.5rem)] hover:text-accent transition-colors break-words">{kontakt.epost}</a>
+				{kontakt.telefon && <a href={`tel:${kontakt.telefon}`} class="text-xl">{kontakt.telefon}</a>}
+				<ul class="flex flex-wrap gap-x-6 gap-y-2 label">
+					{sociala.map((s) => <li><a href={s.lank} target="_blank" rel="noopener" class="hover:text-accent">{s.titel} ↗</a></li>)}
+				</ul>
+			</div>
+
+			<!-- Formuläret öppnar besökarens e-postprogram med allt ifyllt (inget konto behövs) -->
+			<form id="form" class="flex flex-col gap-4 scroll-mt-28" data-reveal style="--d:220ms" data-mail={kontakt.epost}>
+				<p class="label text-dim">What do you want to book?</p>
+				<div class="flex flex-wrap gap-2" role="radiogroup">
+					{[...tjanster.map((t) => t.titel), "Other"].map((t, i) => (
+						<label class="cursor-pointer">
+							<input type="radio" name="service" value={t} class="peer sr-only" checked={i === 0} />
+							<span class="btn peer-checked:bg-paper peer-checked:text-ink">{t}</span>
+						</label>
+					))}
+				</div>
+				<input name="namn" required placeholder="Your name" class="bg-transparent border-b border-paper/30 py-3 text-lg outline-none focus:border-accent" />
+				<textarea name="meddelande" required rows="5" placeholder="Tell me about the track: references, tempo, deadline …" class="bg-transparent border-b border-paper/30 py-3 text-lg outline-none focus:border-accent resize-none"></textarea>
+				<button class="btn btn--accent self-start mt-2">Send request <span class="arrow">→</span></button>
+			</form>
+		</div>
+	</section>
+	<Faq nr="FAQ" />
+</Layout>
+
+<script>
+	const form = document.querySelector<HTMLFormElement>("#form")!;
+	// preselect the service when arriving via a "Book" button
+	const vald = new URLSearchParams(location.search).get("service");
+	if (vald) form.querySelectorAll<HTMLInputElement>('input[name="service"]').forEach((r) => (r.checked = r.value === vald));
+	form.addEventListener("submit", (e) => {
+		e.preventDefault();
+		const d = new FormData(form);
+		const amne = `Booking: ${d.get("service")} – ${d.get("namn")}`;
+		location.href = `mailto:${form.dataset.mail}?subject=${encodeURIComponent(amne)}&body=${encodeURIComponent(String(d.get("meddelande")))}`;
+	});
+</script>

@@ -8,12 +8,12 @@ const { beats, heading = "Beats", nr = "01", allLink = false } = Astro.props;
 
 <!-- Beatlistan: en rad omslag som man skrollar åt höger och vänster -->
 <section class="py-16 md:py-24" id="beats" data-shelf>
-	<SectionHead nr={nr} titel={heading} under={`${beats.length} st · ny vinyl varje vecka`} lank={allLink ? { titel: "Alla beats", href: "/beats" } : undefined} />
+	<SectionHead nr={nr} titel={heading} under={`${beats.length} beats · new vinyl every week`} lank={allLink ? { titel: "All beats", href: "/beats" } : undefined} />
 	<div class="px-5 md:px-10 flex items-center justify-between mt-6 mb-8" data-reveal>
-		<p class="label text-dim">Skrolla i sidled →</p>
+		<p class="label text-dim">Scroll sideways →</p>
 		<div class="flex gap-2">
-			<button type="button" class="shelf-btn" aria-label="Skrolla vänster" data-shelf-prev>←</button>
-			<button type="button" class="shelf-btn" aria-label="Skrolla höger" data-shelf-next>→</button>
+			<button type="button" class="shelf-btn" aria-label="Scroll left" data-shelf-prev>←</button>
+			<button type="button" class="shelf-btn" aria-label="Scroll right" data-shelf-next>→</button>
 		</div>
 	</div>
 	<div class="shelf" data-shelf-track data-reveal style="--d:150ms">

@@ -3,25 +3,36 @@ import { Image } from "astro:assets";
 import type { ImageMetadata } from "astro";
 
 interface Props {
-	label: ImageMetadata;
+	/** hel vinyl-PNG (genomskinlig bakgrund) – används i första hand */
+	vinyl?: ImageMetadata;
+	/** bara etiketten i mitten – då ritas skivan med CSS */
+	label?: ImageMetadata;
 	alt: string;
 	/** true = lutar mot musen och snurrar när musiken spelar (stora vinylen) */
 	interactive?: boolean;
 	class?: string;
 }
-const { label, alt, interactive = false, class: className } = Astro.props;
+const { vinyl, label, alt, interactive = false, class: className } = Astro.props;
 ---
 
 <div class:list={["vinyl-stage", className]} data-vinyl-stage={interactive ? "" : undefined}>
 	{interactive && <div class="vinyl__shadow" data-vinyl-shadow></div>}
 	<div class="vinyl" data-vinyl-tilt>
-		<div class="vinyl__disc" data-vinyl-disc>
-			<div class="vinyl__label">
-				<Image src={label} alt={alt} widths={[240, 480, 720]} sizes="(max-width: 768px) 40vw, 260px" loading={interactive ? "eager" : "lazy"} />
+		{vinyl ? (
+			<div class="vinyl__disc vinyl__disc--image" data-vinyl-disc>
+				<Image src={vinyl} alt={alt} widths={[400, 800, 1200, 1600]} sizes={interactive ? "(max-width: 768px) 80vw, 600px" : "(max-width: 768px) 60vw, 300px"} loading={interactive ? "eager" : "lazy"} />
 			</div>
-			<div class="vinyl__hole"></div>
-		</div>
-		<div class="vinyl__sheen" data-vinyl-sheen></div>
+		) : (
+			<div class="vinyl__disc" data-vinyl-disc>
+				{label && (
+					<div class="vinyl__label">
+						<Image src={label} alt={alt} widths={[240, 480, 720]} sizes="(max-width: 768px) 40vw, 260px" loading={interactive ? "eager" : "lazy"} />
+					</div>
+				)}
+				<div class="vinyl__hole"></div>
+			</div>
+		)}
+		<div class="vinyl__sheen" data-vinyl-sheen hidden={vinyl ? true : undefined}></div>
 	</div>
 </div>
 
@@ -31,7 +42,7 @@ const { label, alt, interactive = false, class: className } = Astro.props;
 	document.querySelectorAll<HTMLElement>("[data-vinyl-stage]").forEach((stage) => {
 		const tilt = stage.querySelector<HTMLElement>("[data-vinyl-tilt]")!;
 		const disc = stage.querySelector<HTMLElement>("[data-vinyl-disc]")!;
-		const sheen = stage.querySelector<HTMLElement>("[data-vinyl-sheen]")!;
+		const sheen = stage.querySelector<HTMLElement>("[data-vinyl-sheen]")!; // dold när vinylen är en egen bild
 		const shadow = stage.querySelector<HTMLElement>("[data-vinyl-shadow]");
 
 		const MAX = 16; // max lutning i grader

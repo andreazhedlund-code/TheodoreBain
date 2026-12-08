@@ -14,10 +14,17 @@ const meta = [b.bpm && `${b.bpm} BPM`, b.tonart].filter(Boolean).join(" · ");
 	<div class="relative w-[66%]">
 		<div class="sleeve">
 			<div class="sleeve__vinyl">
-				<Vinyl label={b.etikett} alt="" class="w-full h-full" />
+				<Vinyl vinyl={b.vinyl} label={b.etikett} alt="" class="w-full h-full" />
 			</div>
 			<div class="sleeve__cover">
-				<Image src={b.omslag} alt={`${b.titel} – omslag`} widths={[300, 600, 900]} sizes="(max-width: 768px) 60vw, 300px" />
+				{b.omslag ? (
+					<Image src={b.omslag} alt={`${b.titel} – cover`} widths={[300, 600, 900]} sizes="(max-width: 768px) 60vw, 300px" />
+				) : (
+					<div class="w-full h-full bg-[#111] flex flex-col justify-between p-5 border border-paper/10">
+						<span class="label text-dim">Theodore Bain</span>
+						<span class="display text-[clamp(2.5rem,6vw,4.5rem)] leading-[.85]">{b.titel}</span>
+					</div>
+				)}
 			</div>
 		</div>
 	</div>

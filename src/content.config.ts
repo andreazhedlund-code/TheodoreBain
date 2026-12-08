@@ -11,13 +11,14 @@ const beats = defineCollection({
         datum: z.coerce.date(),
         bpm: z.number().optional(),
         tonart: z.string().optional(),
-        omslag: image(),          // fyrkantig bild på pappersfodralet
-        etikett: image(),         // bilden i mitten av vinylen (rund beskärs automatiskt)
+        vinyl: image().optional(),   // HELA vinylen som PNG med genomskinlig bakgrund (din egen design)
+        omslag: image().optional(),  // fyrkantig bild på pappersfodralet (annars ett svart fodral med titeln)
+        etikett: image().optional(), // bara mittenbilden, om du inte har en hel vinyl-PNG
         ljud: z.string().optional(),     // t.ex. "/audio/mitt-beat.mp3" (fil i public/audio/)
         kopLank: z.string().optional(),  // länk till BeatStars/Airbit e.d.
         taggar: z.array(z.string()).default([]),
         utkast: z.boolean().default(false), // true = visas inte på sidan
-    }),
+    }).refine((b) => b.vinyl || b.etikett, { message: "Ange antingen vinyl eller etikett" }),
 });
 
 // Portfolio: en mapp per projekt i src/content/portfolio/ med index.md + bild.
