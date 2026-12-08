@@ -6,6 +6,8 @@
   // gör sidan nåbar på theodorebain.andreazhedlund.workers.dev (tills du kopplar en egen domän)
   "workers_dev": true,
   "preview_urls": true,
+  // krävs för förhandsvisningar av förslag (npx wrangler preview)
+  "previews": {},
   "assets": {
     "directory": "./dist",
     "not_found_handling": "404-page"
