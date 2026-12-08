@@ -1,25 +1,23 @@
 import { glob } from 'astro/loaders';
-import { defineCollection } from 'astro:content'; 
-import { z } from 'astro/zod'
+import { defineCollection } from 'astro:content';
+import { z } from 'astro/zod';
 
-const works = defineCollection({
-    loader: glob({pattern: "src/content/**/*.md"}),
-    schema: ({image}) => z.object({
-        title: z.string().max(50),
-        slug: z.string(),
-        client: z.string().max(50),
-        category: z.enum(["UI/UX Design", "Web Design", "Art Direction", "Product Design", "Branding"]),
-        services: z.string().max(65),
-        year: z.string().max(4),
-        featuredImage: image(),
-        imageTwo: image(),
-        imageThree: image(),
-        imageFour: image(),
-        liveSite: z.url(),
-        description: z.string().max(350),
-        isFeatured: z.boolean(),
-        isDraft: z.boolean()
-    })
-})
+// Varje beat = en mapp i src/content/beats/ med en index.md + bilder.
+// Nyaste beatet (senaste "datum") visas automatiskt som vinylen på startsidan.
+const beats = defineCollection({
+    loader: glob({ pattern: '*/index.md', base: './src/content/beats' }),
+    schema: ({ image }) => z.object({
+        titel: z.string(),
+        datum: z.coerce.date(),
+        bpm: z.number().optional(),
+        tonart: z.string().optional(),
+        omslag: image(),          // fyrkantig bild på pappersfodralet
+        etikett: image(),         // bilden i mitten av vinylen (rund beskärs automatiskt)
+        ljud: z.string().optional(),     // t.ex. "/audio/mitt-beat.mp3" (fil i public/audio/)
+        kopLank: z.string().optional(),  // länk till BeatStars/Airbit e.d.
+        taggar: z.array(z.string()).default([]),
+        utkast: z.boolean().default(false), // true = visas inte på sidan
+    }),
+});
 
-export const collections = { works };
+export const collections = { beats };

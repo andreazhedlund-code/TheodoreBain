@@ -1,22 +1,15 @@
 ---
-// layout
-import Layout from '../layouts/Layout.astro';
+import Layout from "../layouts/Layout.astro";
+import BeatHero from "../components/BeatHero.astro";
+import BeatGrid from "../components/BeatGrid.astro";
+import { getBeats } from "../lib/beats";
 
-// components
-import Hero from '../components/sections/home/Hero.astro';
-import SelectedWorks from '../components/sections/home/SelectedWorks.astro';
-import Services from '../components/sections/home/Services.astro';
-import About from '../components/sections/home/About.astro';
-import Faq from '../components/sections/home/Faq.astro';
+// Nyaste beatet hamnar automatiskt på startsidans vinyl
+const beats = await getBeats();
+const [latest, ...rest] = beats;
 ---
 
-<Layout 
-    title="Home"
-    description="Portfolio template with a grunge aesthetic."
->
-    <Hero />
-    <SelectedWorks />
-    <Services />
-    <About />
-    <Faq />
+<Layout title="Beats" description="Beats av producenten Theodore Bain.">
+	{latest ? <BeatHero beat={latest} /> : <p class="min-h-svh grid place-items-center text-dim">Inga beats än.</p>}
+	{rest.length > 0 && <BeatGrid beats={rest} heading="Fler beats" />}
 </Layout>

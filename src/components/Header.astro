@@ -1,0 +1,15 @@
+---
+// Din logga: lägg din egen fil som public/logo.svg (eller ändra LOGO nedan till t.ex. "/logo.png")
+const LOGO = "/logo.svg";
+const path = Astro.url.pathname;
+---
+
+<header class="fixed top-0 inset-x-0 z-50 flex items-center justify-between px-6 md:px-10 py-6 pointer-events-none">
+	<a href="/" class="pointer-events-auto block" aria-label="Theodore Bain – startsida">
+		<img src={LOGO} alt="Theodore Bain" class="h-8 md:h-10 w-auto" />
+	</a>
+	<nav class="pointer-events-auto flex gap-6 text-sm uppercase tracking-widest">
+		<a href="/" class:list={["hidden sm:inline transition-colors hover:text-paper", path === "/" ? "text-paper" : "text-dim"]}>Senaste</a>
+		<a href="/beats" class:list={["transition-colors hover:text-paper", path.startsWith("/beats") ? "text-paper" : "text-dim"]}>Beats</a>
+	</nav>
+</header>

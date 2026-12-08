@@ -1,47 +1,25 @@
 ---
-// stylesheet
 import "../styles/global.css";
-
-// components
 import BaseHead from "../components/global/BaseHead.astro";
-import Wrapper from "../components/global/Wrapper.astro";
-import NavBar from "../components/global/Navigation.astro";
-import Footer from "../components/global/Footer.astro";
+import Header from "../components/Header.astro";
 
-// assets
-import bg from "../assets/images/bg.jpg";
-import { getImage } from "astro:assets";
-const backgroundImage = await getImage({src: bg, format:'jpg'})
-
-// props
-const {title, description, titleTemplate, siteName, ogImage, twitterSite, themeColor, locale, ...seoProps } = Astro.props;
+const { title, description, ...seoProps } = Astro.props;
 ---
 
 <!doctype html>
-<html lang="en" class="scroll-smooth">
-	<BaseHead 
-		title={title}
-      	description={description}
-      	titleTemplate={titleTemplate}
-    	siteName={siteName}
-      	ogImage={ogImage}
-      	twitterSite={twitterSite}
-      	themeColor={themeColor}
-      	locale={locale}
-      	{...seoProps}
-	/>
-	<body style=`background-image: url(${backgroundImage.src})` class="bg-cover bg-center bg-no-repeat bg-fixed  box-border">
-		<!-- Background noise effect -->
-		<div class="noise-[67,22,25] fixed inset-0 pointer-events-none"></div>
-		<!-- Wrapper component to make sure all content on the website is above the noise filter background -->
-		<Wrapper>
-			<NavBar />
-			<main class="flex flex-col xl:gap-48 lg:gap-40 gap-28">
-				<slot />
-			</main>
-			<Footer />
-		</Wrapper>
+<html lang="sv">
+	<BaseHead title={title} description={description} {...seoProps} />
+	<body class="min-h-screen overflow-x-hidden">
+		<!-- svagt brus över hela bakgrunden -->
+		<div class="noise-[20,10,10] fixed inset-0 pointer-events-none opacity-60 z-0"></div>
+		<div class="fixed inset-0 pointer-events-none z-0" style="background: radial-gradient(ellipse at 50% 40%, rgba(255,255,255,.05), transparent 60%)"></div>
+		<Header />
+		<main class="relative z-10">
+			<slot />
+		</main>
+		<footer class="relative z-10 px-6 md:px-10 py-10 text-xs text-dim flex justify-between">
+			<span>© {new Date().getFullYear()} Theodore Bain</span>
+			<a href="/beats" class="hover:text-paper transition-colors">Alla beats</a>
+		</footer>
 	</body>
 </html>
-
-

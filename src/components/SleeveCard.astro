@@ -1,0 +1,28 @@
+---
+import type { CollectionEntry } from "astro:content";
+import { Image } from "astro:assets";
+import Vinyl from "./Vinyl.astro";
+
+interface Props { beat: CollectionEntry<"beats"> }
+const { beat } = Astro.props;
+const b = beat.data;
+const meta = [b.bpm && `${b.bpm} BPM`, b.tonart].filter(Boolean).join(" · ");
+---
+
+<a href={`/beats/${beat.id}`} class="group block outline-none">
+	<!-- omslaget tar 2/3 av bredden, vinylen sticker ut till höger -->
+	<div class="relative w-[66%]">
+		<div class="sleeve">
+			<div class="sleeve__vinyl">
+				<Vinyl label={b.etikett} alt="" class="w-full h-full" />
+			</div>
+			<div class="sleeve__cover">
+				<Image src={b.omslag} alt={`${b.titel} – omslag`} widths={[300, 600, 900]} sizes="(max-width: 768px) 60vw, 300px" />
+			</div>
+		</div>
+	</div>
+	<div class="mt-5 w-[66%]">
+		<h3 class="font-bold uppercase tracking-wide group-hover:text-accent transition-colors">{b.titel}</h3>
+		{meta && <p class="text-xs text-dim mt-1">{meta}</p>}
+	</div>
+</a>

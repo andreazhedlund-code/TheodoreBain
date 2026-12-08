@@ -2,50 +2,73 @@
 @plugin "tailwindcss-noise";
 
 @theme {
-    /* COLORS */
-    --color-base-100: oklch(14% 0.004 49.25);
-    --color-base-200: oklch(21% 0.006 56.043);
-    --color-base-300: oklch(26% 0.007 34.298);
-    --color-base-400: oklch(37% 0.01 67.558);
-    --color-base-500: oklch(44% 0.011 73.639);
-    --color-base-600: oklch(55% 0.013 58.071);
-    --color-base-700: oklch(70% 0.01 56.259);
-    --color-base-800: oklch(86% 0.005 56.366);
-    --color-base-900: oklch(98% 0.001 106.423);
-
-    /* FONTS */
-    --font-grunge: var(--font-grunge);
+    --color-ink: #070707;
+    --color-paper: #ededeb;
+    --color-dim: #8a8a88;
+    --color-accent: #d33a2c;
     --font-mono: var(--font-mono);
+}
 
-    /* TEXT SIZES */
-    --text-216: 13.5rem;
-    --text-128: 8rem;
-    --text-96: 6rem;
-    --text-80: 5rem;
-    --text-64: 4rem;
-    --text-48: 3rem;
-    --text-40: 2.5rem;
-    --text-32: 2rem;
-    --text-24: 1.5rem;
-    --text-20: 1.25rem;
-    --text-16: 1rem;
-    --text-12: 0.75rem;
+html { background: var(--color-ink); color: var(--color-paper); }
+body { font-family: var(--font-mono); -webkit-font-smoothing: antialiased; }
+::selection { background: var(--color-accent); color: white; }
 
-    /* ANIMATIONS */
-    --animate-spin: spin 5s linear infinite;
-    @keyframes spin {
-        from {
-          transform: rotate(0deg);
-        }
-        to {
-          transform: rotate(360deg);
-        }
-    }
+/* ---------- VINYLEN ---------- */
+.vinyl-stage { position: relative; }
+.vinyl { position: relative; aspect-ratio: 1; border-radius: 50%; }
+.vinyl__disc {
+    position: absolute; inset: 0; border-radius: 50%;
+    /* silvrig, lite genomskinlig skiva + spår */
+    background:
+        repeating-radial-gradient(circle at 50% 50%, rgba(0,0,0,.14) 0 1px, rgba(255,255,255,.05) 1px 2px, transparent 2px 4px),
+        radial-gradient(circle at 50% 50%, transparent 0 33%, rgba(255,255,255,.08) 33.5%, transparent 36%, transparent 96%, rgba(255,255,255,.35) 98.5%, rgba(0,0,0,.4) 100%),
+        radial-gradient(circle at 50% 45%, #a8abaf, #6f7276 70%, #55585c);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.25);
+    will-change: transform;
+}
+.vinyl__label {
+    position: absolute; inset: 33%; border-radius: 50%; overflow: hidden;
+    box-shadow: 0 0 0 2px rgba(0,0,0,.25), 0 0 0 5px rgba(255,255,255,.12);
+}
+.vinyl__label img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vinyl__hole {
+    position: absolute; left: 50%; top: 50%; width: 3.2%; aspect-ratio: 1; translate: -50% -50%;
+    border-radius: 50%; background: #f4f4f2; box-shadow: inset 0 1px 2px rgba(0,0,0,.5);
+}
+/* ljusreflexen roterar inte med skivan (ljuset står still) */
+.vinyl__sheen {
+    position: absolute; inset: 0; border-radius: 50%; pointer-events: none; mix-blend-mode: screen;
+    background: conic-gradient(from var(--sheen, -45deg),
+        transparent 0deg, rgba(255,255,255,.55) 14deg, transparent 32deg,
+        transparent 180deg, rgba(255,255,255,.45) 194deg, transparent 212deg, transparent 360deg);
+    -webkit-mask: radial-gradient(circle, transparent 0 33%, #000 34%);
+            mask: radial-gradient(circle, transparent 0 33%, #000 34%);
+    filter: blur(6px);
+}
+.vinyl__shadow {
+    position: absolute; inset: 4%; border-radius: 50%; background: #000; filter: blur(40px); opacity: .7;
+    transform: translate(var(--sx, 0px), var(--sy, 30px));
+}
 
-    /* BREAKPOINTS */
-    --breakpoint-xsm: 320px;
-    --breakpoint-sm: 480px;
-    --breakpoint-md: 768px;
-    --breakpoint-lg: 1200px;
-    --breakpoint-xl: 1440px;
+/* ---------- FODRAL I BEATLISTAN ---------- */
+.sleeve { --w: 100%; position: relative; display: block; width: 100%; aspect-ratio: 1; }
+.sleeve__vinyl {
+    position: absolute; top: 3%; bottom: 3%; left: 3%; aspect-ratio: 1;
+    transform: translateX(47%) rotate(0deg);
+    transition: transform .8s cubic-bezier(.2,.8,.2,1);
+}
+.sleeve__cover {
+    position: absolute; inset: 0; z-index: 2; box-shadow: 0 20px 40px -10px rgba(0,0,0,.8), inset 0 0 0 1px rgba(255,255,255,.06);
+    transition: transform .6s cubic-bezier(.2,.8,.2,1);
+}
+.sleeve__cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sleeve__cover::after { /* lite pappersstruktur över omslaget */
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(115deg, rgba(255,255,255,.08), transparent 40%, rgba(0,0,0,.25));
+}
+.group:hover .sleeve__vinyl, .group:focus-visible .sleeve__vinyl { transform: translateX(78%) rotate(200deg); }
+.group:hover .sleeve__cover, .group:focus-visible .sleeve__cover { transform: translateX(-4%); }
+
+@media (prefers-reduced-motion: reduce) {
+    .sleeve__vinyl, .sleeve__cover { transition: none; }
 }

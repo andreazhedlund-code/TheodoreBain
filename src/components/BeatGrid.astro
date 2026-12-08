@@ -1,0 +1,13 @@
+---
+import type { CollectionEntry } from "astro:content";
+import SleeveCard from "./SleeveCard.astro";
+interface Props { beats: CollectionEntry<"beats">[]; heading?: string }
+const { beats, heading = "Alla beats" } = Astro.props;
+---
+
+<section class="px-6 md:px-10 py-24 max-w-7xl mx-auto" id="beats">
+	<h2 class="text-xs uppercase tracking-[0.3em] text-dim mb-12">{heading} <span class="text-paper/40">({beats.length})</span></h2>
+	<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-10 gap-y-20">
+		{beats.map((beat) => <SleeveCard beat={beat} />)}
+	</div>
+</section>

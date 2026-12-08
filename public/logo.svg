@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 40" fill="none">
+  <!-- TILLFÄLLIG LOGGA: ersätt den här filen med din egen logo.svg från Affinity -->
+  <circle cx="20" cy="20" r="18" stroke="#ededeb" stroke-width="2"/>
+  <circle cx="20" cy="20" r="6" fill="#d33a2c"/>
+  <circle cx="20" cy="20" r="1.6" fill="#070707"/>
+  <text x="48" y="27" fill="#ededeb" font-family="monospace" font-size="18" font-weight="700" letter-spacing="4">THEODORE BAIN</text>
+</svg>

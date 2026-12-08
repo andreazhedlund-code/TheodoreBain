@@ -1,0 +1,80 @@
+---
+import { Image } from "astro:assets";
+import type { ImageMetadata } from "astro";
+
+interface Props {
+	label: ImageMetadata;
+	alt: string;
+	/** true = lutar mot musen och snurrar när musiken spelar (stora vinylen) */
+	interactive?: boolean;
+	class?: string;
+}
+const { label, alt, interactive = false, class: className } = Astro.props;
+---
+
+<div class:list={["vinyl-stage", className]} data-vinyl-stage={interactive ? "" : undefined}>
+	{interactive && <div class="vinyl__shadow" data-vinyl-shadow></div>}
+	<div class="vinyl" data-vinyl-tilt>
+		<div class="vinyl__disc" data-vinyl-disc>
+			<div class="vinyl__label">
+				<Image src={label} alt={alt} widths={[240, 480, 720]} sizes="(max-width: 768px) 40vw, 260px" loading={interactive ? "eager" : "lazy"} />
+			</div>
+			<div class="vinyl__hole"></div>
+		</div>
+		<div class="vinyl__sheen" data-vinyl-sheen></div>
+	</div>
+</div>
+
+<script>
+	const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+	document.querySelectorAll<HTMLElement>("[data-vinyl-stage]").forEach((stage) => {
+		const tilt = stage.querySelector<HTMLElement>("[data-vinyl-tilt]")!;
+		const disc = stage.querySelector<HTMLElement>("[data-vinyl-disc]")!;
+		const sheen = stage.querySelector<HTMLElement>("[data-vinyl-sheen]")!;
+		const shadow = stage.querySelector<HTMLElement>("[data-vinyl-shadow]");
+
+		const MAX = 16; // max lutning i grader
+		let tx = 0, ty = 0, cx = 0, cy = 0; // mål- och nuvarande lutning (-1..1)
+		let press = 0, pressTarget = 0;
+		let angle = 0, speed = 0; // snurr
+
+		stage.addEventListener("pointermove", (e) => {
+			if (e.pointerType !== "mouse") return;
+			const r = tilt.getBoundingClientRect();
+			tx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
+			ty = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1));
+			pressTarget = 1;
+		});
+		stage.addEventListener("pointerleave", () => { tx = ty = 0; pressTarget = 0; });
+		stage.addEventListener("pointerdown", () => { pressTarget = 2; });
+		stage.addEventListener("pointerup", () => { pressTarget = 1; });
+
+		let last = performance.now();
+		function frame(now: number) {
+			const dt = Math.min(0.05, (now - last) / 1000);
+			last = now;
+			const k = 1 - Math.pow(0.0015, dt); // mjuk utjämning
+			cx += (tx - cx) * k; cy += (ty - cy) * k;
+			press += (pressTarget - press) * k;
+
+			// den sida musen är på trycks ner (bort från dig)
+			const rotY = reduce ? 0 : cx * MAX;
+			const rotX = reduce ? 0 : -cy * MAX;
+			const scale = 1 - press * 0.015;
+			tilt.style.transform = `perspective(1200px) rotateX(${rotX}deg) rotateY(${rotY}deg) scale(${scale})`;
+			sheen.style.setProperty("--sheen", `${-45 + cx * 25 - cy * 25}deg`);
+			if (shadow) shadow.style.transform = `translate(${-cx * 25}px, ${30 - cy * 20}px) scale(${1 - press * 0.02})`;
+
+			// snurrar ca 33 varv/min när musiken spelar, bromsar mjukt när den stoppas
+			const playing = stage.dataset.playing === "true";
+			const target = playing && !reduce ? 200 : 0;
+			speed += (target - speed) * (1 - Math.pow(0.2, dt));
+			angle = (angle + speed * dt) % 360;
+			disc.style.transform = `rotate(${angle}deg)`;
+
+			requestAnimationFrame(frame);
+		}
+		requestAnimationFrame(frame);
+	});
+</script>
