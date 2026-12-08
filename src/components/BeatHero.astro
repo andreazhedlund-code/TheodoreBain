@@ -10,7 +10,7 @@ const meta = [b.bpm && `${b.bpm} BPM`, b.tonart].filter(Boolean).join(" · ");
 
 <section class:list={["px-6", sticky ? "sticky top-0 h-svh" : "min-h-svh"]} data-beat-hero>
 <div class="h-full min-h-svh flex flex-col items-center justify-center gap-6 pt-20 pb-8 origin-center will-change-transform" data-depth={sticky ? "sticky" : undefined}>
-	<button type="button" class="block w-[min(80vw,52svh,600px)] cursor-pointer" aria-label={b.ljud ? `Play ${b.titel}` : b.titel} data-play-toggle>
+	<button type="button" class="block w-[min(80vw,48svh,580px)] cursor-pointer" aria-label={b.ljud ? `Play ${b.titel}` : b.titel} data-play-toggle>
 		<Vinyl vinyl={b.vinyl} label={b.etikett} alt={`${b.titel} – vinyl`} interactive />
 	</button>
 
@@ -27,10 +27,17 @@ const meta = [b.bpm && `${b.bpm} BPM`, b.tonart].filter(Boolean).join(" · ");
 				<a href={b.kopLank} class="btn btn--solid">Buy / lease <span class="arrow">→</span></a>
 			)}
 		</div>
+		{b.ljud && (
+			<div class="w-[min(80vw,520px)] flex items-center gap-4 label text-dim mt-3">
+				<span data-time-cur class="tabular-nums w-10 text-right">0:00</span>
+				<input type="range" min="0" max="1000" value="0" step="1" class="scrub flex-1" aria-label="Seek" data-scrub />
+				<span data-time-dur class="tabular-nums w-10">–:––</span>
+			</div>
+		)}
 	</div>
 
 </div>
-	{b.ljud && <audio src={b.ljud} preload="none" data-audio></audio>}
+	{b.ljud && <audio src={b.ljud} preload="metadata" data-audio></audio>}
 </section>
 
 <script>
@@ -47,6 +54,30 @@ const meta = [b.bpm && `${b.bpm} BPM`, b.tonart].filter(Boolean).join(" · ");
 		hero.querySelectorAll("[data-play-toggle]").forEach((btn) =>
 			btn.addEventListener("click", () => (audio.paused ? audio.play() : audio.pause()))
 		);
+		// spolbar
+		const scrub = hero.querySelector<HTMLInputElement>("[data-scrub]")!;
+		const cur = hero.querySelector<HTMLElement>("[data-time-cur]")!;
+		const dur = hero.querySelector<HTMLElement>("[data-time-dur]")!;
+		const fmt = (t: number) => (isFinite(t) ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}` : "–:––");
+		let dragging = false;
+		const paint = () => {
+			const p = audio.duration ? audio.currentTime / audio.duration : 0;
+			if (!dragging) scrub.value = String(Math.round(p * 1000));
+			scrub.style.setProperty("--p", `${(Number(scrub.value) / 10).toFixed(2)}%`);
+			cur.textContent = fmt(audio.currentTime);
+			dur.textContent = fmt(audio.duration);
+		};
+		audio.addEventListener("loadedmetadata", paint);
+		audio.addEventListener("timeupdate", paint);
+		const seek = () => {
+			scrub.style.setProperty("--p", `${Number(scrub.value) / 10}%`);
+			if (audio.duration) audio.currentTime = (Number(scrub.value) / 1000) * audio.duration;
+			cur.textContent = fmt(audio.currentTime);
+		};
+		scrub.addEventListener("pointerdown", () => (dragging = true));
+		addEventListener("pointerup", () => (dragging = false));
+		scrub.addEventListener("input", seek);
+		scrub.addEventListener("change", () => { seek(); dragging = false; });
 		audio.addEventListener("play", sync);
 		audio.addEventListener("pause", sync);
 		audio.addEventListener("ended", sync);

@@ -32,7 +32,7 @@ const { vinyl, label, alt, interactive = false, class: className } = Astro.props
 				<div class="vinyl__hole"></div>
 			</div>
 		)}
-		<div class="vinyl__sheen" data-vinyl-sheen hidden={vinyl ? true : undefined}></div>
+		<div class="vinyl__sheen" data-vinyl-sheen></div>
 	</div>
 </div>
 
@@ -42,7 +42,7 @@ const { vinyl, label, alt, interactive = false, class: className } = Astro.props
 	document.querySelectorAll<HTMLElement>("[data-vinyl-stage]").forEach((stage) => {
 		const tilt = stage.querySelector<HTMLElement>("[data-vinyl-tilt]")!;
 		const disc = stage.querySelector<HTMLElement>("[data-vinyl-disc]")!;
-		const sheen = stage.querySelector<HTMLElement>("[data-vinyl-sheen]")!; // dold när vinylen är en egen bild
+		const sheen = stage.querySelector<HTMLElement>("[data-vinyl-sheen]")!; // ljusreflex, står still medan skivan snurrar
 		const shadow = stage.querySelector<HTMLElement>("[data-vinyl-shadow]");
 
 		const MAX = 16; // max lutning i grader
@@ -77,9 +77,10 @@ const { vinyl, label, alt, interactive = false, class: className } = Astro.props
 			sheen.style.setProperty("--sheen", `${-45 + cx * 25 - cy * 25}deg`);
 			if (shadow) shadow.style.transform = `translate(${-cx * 25}px, ${30 - cy * 20}px) scale(${1 - press * 0.02})`;
 
-			// snurrar ca 33 varv/min när musiken spelar, bromsar mjukt när den stoppas
+			// snurrar lugnt när musiken spelar, bromsar mjukt när den stoppas
 			const playing = stage.dataset.playing === "true";
-			const target = playing && !reduce ? 200 : 0;
+			const SPIN = 45; // grader per sekund när musiken spelar (högre = snabbare)
+			const target = playing && !reduce ? SPIN : 0;
 			speed += (target - speed) * (1 - Math.pow(0.2, dt));
 			angle = (angle + speed * dt) % 360;
 			disc.style.transform = `rotate(${angle}deg)`;
