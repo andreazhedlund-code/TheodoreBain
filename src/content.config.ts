@@ -20,4 +20,19 @@ const beats = defineCollection({
     }),
 });
 
-export const collections = { beats };
+// Portfolio: en mapp per projekt i src/content/portfolio/ med index.md + bild.
+const portfolio = defineCollection({
+    loader: glob({ pattern: '*/index.md', base: './src/content/portfolio' }),
+    schema: ({ image }) => z.object({
+        titel: z.string(),        // det STORA ordet, t.ex. "Artist X"
+        rubrik: z.string(),       // liten rad bredvid numret, t.ex. "Produktion – album"
+        beskrivning: z.string(),  // kort text till höger
+        bild: image(),
+        ar: z.string().optional(),
+        lank: z.string().optional(), // t.ex. Spotify/YouTube
+        ordning: z.number().default(100), // lägre nummer = högre upp
+        utkast: z.boolean().default(false),
+    }),
+});
+
+export const collections = { beats, portfolio };

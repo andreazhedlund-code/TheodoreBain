@@ -1,15 +1,57 @@
 ---
-// Din logga: lägg din egen fil som public/logo.svg (eller ändra LOGO nedan till t.ex. "/logo.png")
-const LOGO = "/logo.svg";
+import { namn, meny } from "../data/sajt";
+// När din logga är klar: lägg den som public/logo.svg och sätt LOGO = "/logo.svg"
+const LOGO: string | null = null;
 const path = Astro.url.pathname;
+const aktiv = (lank: string) => lank !== "/" && !lank.includes("#") && path.startsWith(lank);
 ---
 
-<header class="fixed top-0 inset-x-0 z-50 flex items-center justify-between px-6 md:px-10 py-6 pointer-events-none">
-	<a href="/" class="pointer-events-auto block" aria-label="Theodore Bain – startsida">
-		<img src={LOGO} alt="Theodore Bain" class="h-8 md:h-10 w-auto" />
+<header class="fixed top-0 inset-x-0 z-50 flex items-center justify-between px-5 md:px-10 py-5 pointer-events-none transition-[background,padding,border-color] duration-300 border-b border-transparent [&.is-scrolled]:bg-ink/85 [&.is-scrolled]:backdrop-blur-md [&.is-scrolled]:py-3 [&.is-scrolled]:border-paper/10" data-header>
+	<a href="/" class="pointer-events-auto block" aria-label={`${namn} – startsida`}>
+		{LOGO ? <img src={LOGO} alt={namn} class="h-9 md:h-11 w-auto" /> : <span class="display text-2xl md:text-4xl leading-none block">{namn}</span>}
 	</a>
-	<nav class="pointer-events-auto flex gap-6 text-sm uppercase tracking-widest">
-		<a href="/" class:list={["hidden sm:inline transition-colors hover:text-paper", path === "/" ? "text-paper" : "text-dim"]}>Senaste</a>
-		<a href="/beats" class:list={["transition-colors hover:text-paper", path.startsWith("/beats") ? "text-paper" : "text-dim"]}>Beats</a>
+
+	<nav class="pointer-events-auto hidden md:flex items-center gap-7">
+		<ul class="flex gap-6 label !text-[.75rem]">
+			{meny.map((l) => (
+				<li><a href={l.lank} class:list={["transition-colors hover:text-paper", aktiv(l.lank) ? "text-paper" : "text-dim"]}>{l.titel}</a></li>
+			))}
+		</ul>
+		<a href="/kontakt" class="btn btn--accent !py-2.5">Boka <span class="arrow">→</span></a>
 	</nav>
+
+	<button class="pointer-events-auto md:hidden label border border-paper/30 px-3 py-2" aria-label="Öppna meny" aria-expanded="false" data-menu-open>Meny</button>
 </header>
+
+<!-- mobilmeny -->
+<div class="fixed inset-0 z-[60] bg-ink hidden flex-col px-5 py-5" data-menu>
+	<div class="flex justify-between items-center">
+		<span class="display text-2xl">{namn}</span>
+		<button class="label border border-paper/30 px-3 py-2" aria-label="Stäng meny" data-menu-close>Stäng</button>
+	</div>
+	<ul class="flex flex-col gap-2 mt-16">
+		{[{ titel: "Senaste", lank: "/" }, ...meny].map((l) => (
+			<li><a href={l.lank} class="display text-6xl hover:text-accent transition-colors" data-menu-link>{l.titel}</a></li>
+		))}
+	</ul>
+	<a href="/kontakt" class="btn btn--accent mt-auto">Boka custom beat, mix eller master <span class="arrow">→</span></a>
+</div>
+
+<script>
+	const header = document.querySelector<HTMLElement>("[data-header]")!;
+	const onScroll = () => header.classList.toggle("is-scrolled", scrollY > 40);
+	addEventListener("scroll", onScroll, { passive: true });
+	onScroll();
+
+	const menu = document.querySelector<HTMLElement>("[data-menu]")!;
+	const open = document.querySelector<HTMLButtonElement>("[data-menu-open]")!;
+	const set = (on: boolean) => {
+		menu.classList.toggle("hidden", !on);
+		menu.classList.toggle("flex", on);
+		open.setAttribute("aria-expanded", String(on));
+		document.documentElement.style.overflow = on ? "hidden" : "";
+	};
+	open.addEventListener("click", () => set(true));
+	menu.querySelector("[data-menu-close]")!.addEventListener("click", () => set(false));
+	menu.querySelectorAll("[data-menu-link]").forEach((a) => a.addEventListener("click", () => set(false)));
+</script>

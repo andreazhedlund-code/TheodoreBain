@@ -1,6 +1,5 @@
 ---
 // assets
-import { Font } from "astro:assets";
 
 // components
 import Seo, { type Props as SEOProps } from "../../components/global/Seo.astro";
@@ -41,7 +40,6 @@ const {
 	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 	<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 	<link rel="sitemap" href="/sitemap-index.xml" />
-	<Font cssVariable="--font-mono" />
 	<meta name="generator" content={Astro.generator} />
 	<Seo
       title={title}

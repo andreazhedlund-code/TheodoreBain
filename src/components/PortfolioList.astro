@@ -1,0 +1,34 @@
+---
+import type { CollectionEntry } from "astro:content";
+import { Image } from "astro:assets";
+import SectionHead from "./SectionHead.astro";
+interface Props { items: CollectionEntry<"portfolio">[]; nr?: string; allLink?: boolean; rubrik?: boolean }
+const { items, nr = "03", allLink = false, rubrik = true } = Astro.props;
+---
+
+<!-- Portfolio i full bredd: nummer, liten rubrik, text till höger, JÄTTESTORT ord och bild -->
+<section class="py-16 md:py-24" id="portfolio">
+	{rubrik && <SectionHead nr={nr} titel="Portfolio" under="Produktion · Mix · Master" lank={allLink ? { titel: "Hela portfolion", href: "/portfolio" } : undefined} />}
+	<ol class="mt-10">
+		{items.map((p, i) => {
+			const Tag = p.data.lank ? "a" : "div";
+			return (
+				<li class="px-5 md:px-10" data-reveal>
+					<Tag href={p.data.lank} target={p.data.lank?.startsWith("http") ? "_blank" : undefined} class="group block border-t border-paper/25 overflow-hidden">
+						<div class="grid grid-cols-[3rem_1fr] md:grid-cols-[1fr_2fr_auto] gap-x-6 gap-y-2 pt-3">
+							<span class="label">{String(i + 1).padStart(2, "0")}</span>
+							<span class="label text-dim md:text-paper">{p.data.rubrik}{p.data.ar && <span class="text-dim"> · {p.data.ar}</span>}</span>
+							<p class="col-span-2 md:col-span-1 text-sm text-paper/75 leading-snug md:w-[min(22rem,30vw)] md:justify-self-end">{p.data.beskrivning}</p>
+						</div>
+						<div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mt-6 pb-6 md:pb-0">
+							<h3 class="display h-mega md:translate-y-[12%] group-hover:text-accent group-hover:translate-x-3 transition-all duration-500 whitespace-nowrap">{p.data.titel}</h3>
+							<div class="w-full md:w-[min(22rem,30vw)] shrink-0 aspect-[3/2] overflow-hidden">
+								<Image src={p.data.bild} alt={p.data.titel} widths={[400, 800]} sizes="22rem" class="w-full h-full object-cover grayscale group-hover:grayscale-0 group-hover:scale-105 transition-all duration-700" />
+							</div>
+						</div>
+					</Tag>
+				</li>
+			);
+		})}
+	</ol>
+</section>

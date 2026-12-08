@@ -2,6 +2,7 @@
 import "../styles/global.css";
 import BaseHead from "../components/global/BaseHead.astro";
 import Header from "../components/Header.astro";
+import Footer from "../components/Footer.astro";
 
 const { title, description, ...seoProps } = Astro.props;
 ---
@@ -9,17 +10,46 @@ const { title, description, ...seoProps } = Astro.props;
 <!doctype html>
 <html lang="sv">
 	<BaseHead title={title} description={description} {...seoProps} />
-	<body class="min-h-screen overflow-x-hidden">
-		<!-- svagt brus över hela bakgrunden -->
+	<body class="min-h-screen overflow-x-hidden" id="top">
+		<!-- svart bakgrund med svagt brus -->
 		<div class="noise-[20,10,10] fixed inset-0 pointer-events-none opacity-60 z-0"></div>
-		<div class="fixed inset-0 pointer-events-none z-0" style="background: radial-gradient(ellipse at 50% 40%, rgba(255,255,255,.05), transparent 60%)"></div>
 		<Header />
 		<main class="relative z-10">
 			<slot />
 		</main>
-		<footer class="relative z-10 px-6 md:px-10 py-10 text-xs text-dim flex justify-between">
-			<span>© {new Date().getFullYear()} Theodore Bain</span>
-			<a href="/beats" class="hover:text-paper transition-colors">Alla beats</a>
-		</footer>
+		<Footer />
+
+		<script>
+			const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+			// 1) Element tonar fram när de kommer in i bild
+			const io = new IntersectionObserver((entries) => {
+				for (const e of entries) if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); }
+			}, { rootMargin: "0px 0px -8% 0px", threshold: 0.05 });
+			document.querySelectorAll("[data-reveal]").forEach((el) => io.observe(el));
+
+			// 2) Djup: det man skrollar förbi krymper och bleknar sakta
+			const depth = [...document.querySelectorAll<HTMLElement>("[data-depth]")];
+			if (depth.length && !reduce) {
+				let ticking = false;
+				const update = () => {
+					const vh = innerHeight;
+					for (const el of depth) {
+						const fast = el.dataset.depth === "sticky";
+						const p = fast
+							? Math.min(1, Math.max(0, scrollY / vh))
+							: Math.min(1, Math.max(0, -el.getBoundingClientRect().top / (vh * 0.9)));
+						const s = 1 - p * (fast ? 0.18 : 0.08);
+						el.style.transform = `scale(${s}) translateY(${p * (fast ? -40 : 0)}px)`;
+						el.style.opacity = String(1 - p * (fast ? 0.85 : 0.6));
+						el.style.filter = fast ? `blur(${p * 4}px)` : "";
+					}
+					ticking = false;
+				};
+				addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+				addEventListener("resize", update);
+				update();
+			}
+		</script>
 	</body>
 </html>

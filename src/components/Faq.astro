@@ -1,0 +1,21 @@
+---
+import SectionHead from "./SectionHead.astro";
+import { fragor } from "../data/sajt";
+interface Props { nr?: string }
+const { nr = "05" } = Astro.props;
+---
+
+<section class="py-16 md:py-24" id="fragor">
+	<SectionHead nr={nr} titel="Frågor" under="Licenser · Leveranser · Credits" />
+	<div class="px-5 md:px-10 mt-10">
+		{fragor.map((f, i) => (
+			<details class="faq border-t last:border-b border-paper/25 group" data-reveal style={`--d:${i * 60}ms`}>
+				<summary class="flex items-center justify-between gap-6 py-6">
+					<span class="flex gap-6 items-baseline"><span class="label text-dim">{String(i + 1).padStart(2, "0")}</span><span class="text-xl md:text-3xl font-bold group-hover:text-accent transition-colors">{f.fraga}</span></span>
+					<span class="plus display text-4xl leading-none">+</span>
+				</summary>
+				<p class="pb-8 md:pl-14 max-w-3xl text-paper/80 text-lg leading-relaxed">{f.svar}</p>
+			</details>
+		))}
+	</div>
+</section>
