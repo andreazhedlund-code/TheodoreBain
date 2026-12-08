@@ -72,3 +72,24 @@ body { font-family: var(--font-mono); -webkit-font-smoothing: antialiased; }
 @media (prefers-reduced-motion: reduce) {
     .sleeve__vinyl, .sleeve__cover { transition: none; }
 }
+
+/* ---------- SIDLEDES BEATRAD ---------- */
+.shelf {
+    display: flex; gap: 2.5rem; overflow-x: auto; overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory; scroll-padding-inline: 2.5rem;
+    padding: 1rem 2.5rem 2rem; scrollbar-width: none; cursor: grab;
+    -webkit-mask: linear-gradient(90deg, transparent, #000 2.5rem, #000 calc(100% - 4rem), transparent);
+            mask: linear-gradient(90deg, transparent, #000 2.5rem, #000 calc(100% - 4rem), transparent);
+}
+.shelf::-webkit-scrollbar { display: none; }
+.shelf.is-dragging { cursor: grabbing; scroll-snap-type: none; }
+.shelf.is-dragging a { pointer-events: none; }
+.shelf__item { flex: 0 0 clamp(260px, 30vw, 420px); scroll-snap-align: start; }
+.shelf-btn {
+    width: 2.5rem; height: 2.5rem; border: 1px solid color-mix(in srgb, var(--color-paper) 30%, transparent);
+    display: grid; place-items: center; transition: background .2s, color .2s, opacity .2s;
+}
+.shelf-btn:hover:not(:disabled) { background: var(--color-paper); color: var(--color-ink); }
+.shelf-btn:disabled { opacity: .25; }
+[data-shelf-static] .shelf-btn { display: none; }
+@media (max-width: 767px) { .shelf { scroll-padding-inline: 1.5rem; padding-inline: 1.5rem; } }
