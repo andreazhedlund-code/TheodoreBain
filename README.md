@@ -123,4 +123,4 @@ All commands are run from the root of the project, from a terminal:
 
 
 ## Publicering
-Sidan publiceras automatiskt på Cloudflare varje gång något ändras på `main` (inställningar i `wrangler.jsonc`).
+Sidan publiceras automatiskt på Cloudflare varje gång något ändras på `main` (inställningarna finns i `wrangler.jsonc`).
