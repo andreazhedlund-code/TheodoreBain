@@ -121,3 +121,6 @@ All commands are run from the root of the project, from a terminal:
 | `npm run astro ...`       | Run CLI commands like `astro add`, `astro check` |
 | `npm run astro -- --help` | Get help using the Astro CLI                     |
 
+
+## Publicering
+Sidan publiceras automatiskt på Cloudflare varje gång något ändras på `main` (inställningar i `wrangler.jsonc`).
