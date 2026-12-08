@@ -11,7 +11,7 @@ const meta = [b.bpm && `${b.bpm} BPM`, b.tonart].filter(Boolean).join(" · ");
 <section class:list={["px-6", sticky ? "sticky top-0 h-svh" : "min-h-svh"]} data-beat-hero>
 <div class="h-full min-h-svh flex flex-col items-center justify-center gap-6 pt-20 pb-8 origin-center will-change-transform" data-depth={sticky ? "sticky" : undefined}>
 	<button type="button" class="block w-[min(80vw,52svh,600px)] cursor-pointer" aria-label={b.ljud ? `Play ${b.titel}` : b.titel} data-play-toggle>
-		<Vinyl label={b.etikett} alt={`${b.titel} – label`} interactive />
+		<Vinyl vinyl={b.vinyl} label={b.etikett} alt={`${b.titel} – vinyl`} interactive />
 	</button>
 
 	<div class="text-center flex flex-col items-center gap-3">
