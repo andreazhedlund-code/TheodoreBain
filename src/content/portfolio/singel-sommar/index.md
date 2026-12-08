@@ -1,7 +1,7 @@
 ---
-titel: "Sommar"
-rubrik: "Produktion – singel"
-beskrivning: "Platshållare: en singel du producerat. Byt text, bild och länk."
+titel: "Summer"
+rubrik: "Production – single"
+beskrivning: "Placeholder: a single you produced. Swap the text, image and link."
 bild: ./bild.jpg
 ar: "2026"
 lank: "#"

@@ -7,7 +7,7 @@ const aktiv = (lank: string) => lank !== "/" && !lank.includes("#") && path.star
 ---
 
 <header class="fixed top-0 inset-x-0 z-50 flex items-center justify-between px-5 md:px-10 py-5 pointer-events-none transition-[background,padding,border-color] duration-300 border-b border-transparent [&.is-scrolled]:bg-ink/85 [&.is-scrolled]:backdrop-blur-md [&.is-scrolled]:py-3 [&.is-scrolled]:border-paper/10" data-header>
-	<a href="/" class="pointer-events-auto block" aria-label={`${namn} – startsida`}>
+	<a href="/" class="pointer-events-auto block" aria-label={`${namn} – home`}>
 		{LOGO ? <img src={LOGO} alt={namn} class="h-9 md:h-11 w-auto" /> : <span class="display text-2xl md:text-4xl leading-none block">{namn}</span>}
 	</a>
 
@@ -17,24 +17,24 @@ const aktiv = (lank: string) => lank !== "/" && !lank.includes("#") && path.star
 				<li><a href={l.lank} class:list={["transition-colors hover:text-paper", aktiv(l.lank) ? "text-paper" : "text-dim"]}>{l.titel}</a></li>
 			))}
 		</ul>
-		<a href="/kontakt" class="btn btn--accent !py-2.5">Boka <span class="arrow">→</span></a>
+		<a href="/contact" class="btn btn--accent !py-2.5">Book <span class="arrow">→</span></a>
 	</nav>
 
-	<button class="pointer-events-auto md:hidden label border border-paper/30 px-3 py-2" aria-label="Öppna meny" aria-expanded="false" data-menu-open>Meny</button>
+	<button class="pointer-events-auto md:hidden label border border-paper/30 px-3 py-2" aria-label="Open menu" aria-expanded="false" data-menu-open>Menu</button>
 </header>
 
 <!-- mobilmeny -->
 <div class="fixed inset-0 z-[60] bg-ink hidden flex-col px-5 py-5" data-menu>
 	<div class="flex justify-between items-center">
 		<span class="display text-2xl">{namn}</span>
-		<button class="label border border-paper/30 px-3 py-2" aria-label="Stäng meny" data-menu-close>Stäng</button>
+		<button class="label border border-paper/30 px-3 py-2" aria-label="Close menu" data-menu-close>Close</button>
 	</div>
 	<ul class="flex flex-col gap-2 mt-16">
-		{[{ titel: "Senaste", lank: "/" }, ...meny].map((l) => (
+		{[{ titel: "Latest", lank: "/" }, ...meny].map((l) => (
 			<li><a href={l.lank} class="display text-6xl hover:text-accent transition-colors" data-menu-link>{l.titel}</a></li>
 		))}
 	</ul>
-	<a href="/kontakt" class="btn btn--accent mt-auto">Boka custom beat, mix eller master <span class="arrow">→</span></a>
+	<a href="/contact" class="btn btn--accent mt-auto">Book a custom beat, mix or master <span class="arrow">→</span></a>
 </div>
 
 <script>

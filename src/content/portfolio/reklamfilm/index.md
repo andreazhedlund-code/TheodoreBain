@@ -1,7 +1,7 @@
 ---
 titel: "Sync"
-rubrik: "Musik till reklamfilm"
-beskrivning: "Platshållare: musik till film, reklam eller YouTube."
+rubrik: "Music for a commercial"
+beskrivning: "Placeholder: music for film, ads or YouTube."
 bild: ./bild.jpg
 ar: "2025"
 lank: "#"

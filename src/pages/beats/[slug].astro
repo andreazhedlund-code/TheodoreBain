@@ -10,6 +10,6 @@ export async function getStaticPaths() {
 const { beat, isLatest } = Astro.props;
 ---
 
-<Layout title={beat.data.titel} description={`${beat.data.titel} – beat av Theodore Bain.`}>
-	<BeatHero beat={beat} eyebrow={isLatest ? "Senaste beat" : "Beat"} />
+<Layout title={beat.data.titel} description={`${beat.data.titel} – beat by Theodore Bain.`}>
+	<BeatHero beat={beat} eyebrow={isLatest ? "Latest beat" : "Beat"} />
 </Layout>

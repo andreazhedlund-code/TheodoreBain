@@ -5,22 +5,22 @@ import { namn, meny, sociala, kontakt } from "../data/sajt";
 <footer class="relative z-20 bg-ink border-t border-paper/15 px-5 md:px-10 pt-16 pb-8">
 	<div class="grid gap-12 md:grid-cols-[2fr_1fr_1fr]">
 		<div class="flex flex-col gap-6 items-start">
-			<p class="label text-dim">Har du ett projekt?</p>
+			<p class="label text-dim">Got a project?</p>
 			<a href={`mailto:${kontakt.epost}`} class="display text-[clamp(1.75rem,3.6vw,3.5rem)] hover:text-accent transition-colors break-words">{kontakt.epost}</a>
-			<a href="/kontakt" class="btn btn--accent">Boka custom beat, mix eller master <span class="arrow">→</span></a>
+			<a href="/contact" class="btn btn--accent">Book a custom beat, mix or master <span class="arrow">→</span></a>
 		</div>
 		<div>
-			<p class="label text-dim mb-4">Sidor</p>
+			<p class="label text-dim mb-4">Pages</p>
 			<ul class="flex flex-col gap-2">{meny.map((l) => <li><a href={l.lank} class="hover:text-accent transition-colors">{l.titel}</a></li>)}</ul>
 		</div>
 		<div>
-			<p class="label text-dim mb-4">Följ</p>
+			<p class="label text-dim mb-4">Follow</p>
 			<ul class="flex flex-col gap-2">{sociala.map((l) => <li><a href={l.lank} target="_blank" rel="noopener" class="hover:text-accent transition-colors">{l.titel} ↗</a></li>)}</ul>
 		</div>
 	</div>
 	<p class="display mt-20 leading-[.8] text-[17vw] whitespace-nowrap overflow-hidden" aria-hidden="true">{namn}</p>
 	<div class="label text-dim flex justify-between mt-6">
 		<span>© {new Date().getFullYear()} {namn}</span>
-		<a href="#top" class="hover:text-paper">Till toppen ↑</a>
+		<a href="#top" class="hover:text-paper">Back to top ↑</a>
 	</div>
 </footer>
