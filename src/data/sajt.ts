@@ -32,17 +32,17 @@ export const tjanster = [
 	{
 		titel: "Custom beats",
 		text: "A beat built from scratch for your track. We talk references, vibe and tempo, and you get the stems when it’s done.",
-		pris: "From 2,500 SEK",
+		pris: "From $250",
 	},
 	{
 		titel: "Mixing",
 		text: "Send me your tracks and I’ll make the vocals and beat sit together: balance, space and punch.",
-		pris: "From 1,500 SEK / track",
+		pris: "From $150 / track",
 	},
 	{
 		titel: "Mastering",
 		text: "The final step before release. The right loudness and the same feel in headphones, in the car and on Spotify.",
-		pris: "From 500 SEK / track",
+		pris: "From $50 / track",
 	},
 ];
 
