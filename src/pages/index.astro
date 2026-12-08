@@ -1,22 +1,28 @@
 ---
-// layout
-import Layout from '../layouts/Layout.astro';
+import Layout from "../layouts/Layout.astro";
+import BeatHero from "../components/BeatHero.astro";
+import BeatGrid from "../components/BeatGrid.astro";
+import Services from "../components/Services.astro";
+import PortfolioList from "../components/PortfolioList.astro";
+import AboutTeaser from "../components/AboutTeaser.astro";
+import Faq from "../components/Faq.astro";
+import { getBeats, getPortfolio } from "../lib/beats";
 
-// components
-import Hero from '../components/sections/home/Hero.astro';
-import SelectedWorks from '../components/sections/home/SelectedWorks.astro';
-import Services from '../components/sections/home/Services.astro';
-import About from '../components/sections/home/About.astro';
-import Faq from '../components/sections/home/Faq.astro';
+// Nyaste beatet hamnar automatiskt på startsidans vinyl
+const beats = await getBeats();
+const [latest, ...rest] = beats;
+const portfolio = (await getPortfolio()).slice(0, 3);
 ---
 
-<Layout 
-    title="Home"
-    description="Portfolio template with a grunge aesthetic."
->
-    <Hero />
-    <SelectedWorks />
-    <Services />
-    <About />
-    <Faq />
+<Layout title="Beats" description="Theodore Bain – producent. Beats, custom beats, mixning och mastering.">
+	{latest ? <BeatHero beat={latest} sticky /> : <p class="min-h-svh grid place-items-center text-dim">Inga beats än.</p>}
+
+	<!-- allt nedanför glider upp som ett ark över vinylen -->
+	<div class="sheet">
+		{rest.length > 0 && <BeatGrid beats={rest} heading="Beats" nr="01" allLink />}
+		<Services nr="02" />
+		<PortfolioList items={portfolio} nr="03" allLink />
+		<AboutTeaser nr="04" />
+		<Faq nr="05" />
+	</div>
 </Layout>

@@ -1,0 +1,14 @@
+---
+// Stor brutalistisk sektionsrubrik: liten rad med nummer + jättestort ord
+interface Props { nr: string; titel: string; under?: string; lank?: { titel: string; href: string } }
+const { nr, titel, under, lank } = Astro.props;
+---
+
+<div class="px-5 md:px-10">
+	<div class="flex items-baseline justify-between border-t border-paper/20 pt-3 label text-dim" data-reveal>
+		<span>{nr}</span>
+		{under && <span class="hidden md:block">{under}</span>}
+		{lank ? <a href={lank.href} class="text-paper hover:text-accent transition-colors">{lank.titel} →</a> : <span></span>}
+	</div>
+	<h2 class="display h-xl mt-4" data-reveal style="--d:80ms">{titel}</h2>
+</div>

@@ -1,0 +1,73 @@
+---
+import type { CollectionEntry } from "astro:content";
+import SleeveCard from "./SleeveCard.astro";
+import SectionHead from "./SectionHead.astro";
+interface Props { beats: CollectionEntry<"beats">[]; heading?: string; nr?: string; allLink?: boolean }
+const { beats, heading = "Beats", nr = "01", allLink = false } = Astro.props;
+---
+
+<!-- Beatlistan: en rad omslag som man skrollar åt höger och vänster -->
+<section class="py-16 md:py-24" id="beats" data-shelf>
+	<SectionHead nr={nr} titel={heading} under={`${beats.length} st · ny vinyl varje vecka`} lank={allLink ? { titel: "Alla beats", href: "/beats" } : undefined} />
+	<div class="px-5 md:px-10 flex items-center justify-between mt-6 mb-8" data-reveal>
+		<p class="label text-dim">Skrolla i sidled →</p>
+		<div class="flex gap-2">
+			<button type="button" class="shelf-btn" aria-label="Skrolla vänster" data-shelf-prev>←</button>
+			<button type="button" class="shelf-btn" aria-label="Skrolla höger" data-shelf-next>→</button>
+		</div>
+	</div>
+	<div class="shelf" data-shelf-track data-reveal style="--d:150ms">
+		{beats.map((beat) => (
+			<div class="shelf__item"><SleeveCard beat={beat} /></div>
+		))}
+	</div>
+</section>
+
+<script>
+	document.querySelectorAll<HTMLElement>("[data-shelf]").forEach((shelf) => {
+		const track = shelf.querySelector<HTMLElement>("[data-shelf-track]")!;
+		const prev = shelf.querySelector<HTMLButtonElement>("[data-shelf-prev]")!;
+		const next = shelf.querySelector<HTMLButtonElement>("[data-shelf-next]")!;
+		const step = () => (track.querySelector<HTMLElement>(".shelf__item")?.offsetWidth ?? 300) + 40;
+
+		prev.addEventListener("click", () => track.scrollBy({ left: -step(), behavior: "smooth" }));
+		next.addEventListener("click", () => track.scrollBy({ left: step(), behavior: "smooth" }));
+
+		const update = () => {
+			const max = track.scrollWidth - track.clientWidth;
+			prev.disabled = track.scrollLeft <= 2;
+			next.disabled = track.scrollLeft >= max - 2;
+			shelf.toggleAttribute("data-shelf-static", max <= 2);
+		};
+		track.addEventListener("scroll", update, { passive: true });
+		window.addEventListener("resize", update);
+		update();
+
+		// mushjulet upp/ner skrollar raden åt sidan, tills raden tar slut, då skrollar sidan vidare
+		track.addEventListener("wheel", (e) => {
+			if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; // styrplatta åt sidan funkar redan
+			const max = track.scrollWidth - track.clientWidth;
+			const atStart = track.scrollLeft <= 0 && e.deltaY < 0;
+			const atEnd = track.scrollLeft >= max - 1 && e.deltaY > 0;
+			if (max <= 0 || atStart || atEnd) return;
+			e.preventDefault();
+			track.scrollLeft += e.deltaY;
+		}, { passive: false });
+
+		// dra med musen för att skrolla
+		let down = false, startX = 0, startLeft = 0, moved = false;
+		track.addEventListener("pointerdown", (e) => {
+			if (e.pointerType !== "mouse") return;
+			down = true; moved = false; startX = e.clientX; startLeft = track.scrollLeft;
+		});
+		window.addEventListener("pointermove", (e) => {
+			if (!down) return;
+			const dx = e.clientX - startX;
+			if (Math.abs(dx) > 5) { moved = true; track.classList.add("is-dragging"); }
+			track.scrollLeft = startLeft - dx;
+		});
+		window.addEventListener("pointerup", () => { down = false; track.classList.remove("is-dragging"); });
+		track.addEventListener("click", (e) => { if (moved) { e.preventDefault(); moved = false; } }, true);
+		track.addEventListener("dragstart", (e) => e.preventDefault());
+	});
+</script>

@@ -1,0 +1,10 @@
+// Inställningar för Cloudflare: publicerar den färdiga sidan (mappen dist) som statiska filer.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "theodorebain",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page"
+  }
+}

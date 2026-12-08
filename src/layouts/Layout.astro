@@ -1,47 +1,55 @@
 ---
-// stylesheet
 import "../styles/global.css";
-
-// components
 import BaseHead from "../components/global/BaseHead.astro";
-import Wrapper from "../components/global/Wrapper.astro";
-import NavBar from "../components/global/Navigation.astro";
-import Footer from "../components/global/Footer.astro";
+import Header from "../components/Header.astro";
+import Footer from "../components/Footer.astro";
 
-// assets
-import bg from "../assets/images/bg.jpg";
-import { getImage } from "astro:assets";
-const backgroundImage = await getImage({src: bg, format:'jpg'})
-
-// props
-const {title, description, titleTemplate, siteName, ogImage, twitterSite, themeColor, locale, ...seoProps } = Astro.props;
+const { title, description, ...seoProps } = Astro.props;
 ---
 
 <!doctype html>
-<html lang="en" class="scroll-smooth">
-	<BaseHead 
-		title={title}
-      	description={description}
-      	titleTemplate={titleTemplate}
-    	siteName={siteName}
-      	ogImage={ogImage}
-      	twitterSite={twitterSite}
-      	themeColor={themeColor}
-      	locale={locale}
-      	{...seoProps}
-	/>
-	<body style=`background-image: url(${backgroundImage.src})` class="bg-cover bg-center bg-no-repeat bg-fixed  box-border">
-		<!-- Background noise effect -->
-		<div class="noise-[67,22,25] fixed inset-0 pointer-events-none"></div>
-		<!-- Wrapper component to make sure all content on the website is above the noise filter background -->
-		<Wrapper>
-			<NavBar />
-			<main class="flex flex-col xl:gap-48 lg:gap-40 gap-28">
-				<slot />
-			</main>
-			<Footer />
-		</Wrapper>
+<html lang="sv">
+	<BaseHead title={title} description={description} {...seoProps} />
+	<body class="min-h-screen overflow-x-hidden" id="top">
+		<!-- svart bakgrund med svagt brus -->
+		<div class="noise-[20,10,10] fixed inset-0 pointer-events-none opacity-60 z-0"></div>
+		<Header />
+		<main class="relative z-10">
+			<slot />
+		</main>
+		<Footer />
+
+		<script>
+			const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+			// 1) Element tonar fram när de kommer in i bild
+			const io = new IntersectionObserver((entries) => {
+				for (const e of entries) if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); }
+			}, { rootMargin: "0px 0px -8% 0px", threshold: 0.05 });
+			document.querySelectorAll("[data-reveal]").forEach((el) => io.observe(el));
+
+			// 2) Djup: det man skrollar förbi krymper och bleknar sakta
+			const depth = [...document.querySelectorAll<HTMLElement>("[data-depth]")];
+			if (depth.length && !reduce) {
+				let ticking = false;
+				const update = () => {
+					const vh = innerHeight;
+					for (const el of depth) {
+						const fast = el.dataset.depth === "sticky";
+						const p = fast
+							? Math.min(1, Math.max(0, scrollY / vh))
+							: Math.min(1, Math.max(0, -el.getBoundingClientRect().top / (vh * 0.9)));
+						const s = 1 - p * (fast ? 0.18 : 0.08);
+						el.style.transform = `scale(${s}) translateY(${p * (fast ? -40 : 0)}px)`;
+						el.style.opacity = String(1 - p * (fast ? 0.85 : 0.6));
+						el.style.filter = fast ? `blur(${p * 4}px)` : "";
+					}
+					ticking = false;
+				};
+				addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+				addEventListener("resize", update);
+				update();
+			}
+		</script>
 	</body>
 </html>
-
-

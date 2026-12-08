@@ -1,0 +1,10 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import BeatGrid from "../../components/BeatGrid.astro";
+import { getBeats } from "../../lib/beats";
+const beats = await getBeats();
+---
+
+<Layout title="Alla beats" description="Alla beats av Theodore Bain.">
+	<div class="pt-16 min-h-[85svh] flex flex-col justify-center"><BeatGrid beats={beats} heading="Beats" nr="Alla" /></div>
+</Layout>

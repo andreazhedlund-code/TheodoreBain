@@ -1,0 +1,15 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import BeatHero from "../../components/BeatHero.astro";
+import { getBeats } from "../../lib/beats";
+
+export async function getStaticPaths() {
+	const beats = await getBeats();
+	return beats.map((beat, i) => ({ params: { slug: beat.id }, props: { beat, isLatest: i === 0 } }));
+}
+const { beat, isLatest } = Astro.props;
+---
+
+<Layout title={beat.data.titel} description={`${beat.data.titel} – beat av Theodore Bain.`}>
+	<BeatHero beat={beat} eyebrow={isLatest ? "Senaste beat" : "Beat"} />
+</Layout>

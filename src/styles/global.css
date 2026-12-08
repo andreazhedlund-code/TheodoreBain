@@ -1,51 +1,137 @@
 @import "tailwindcss";
 @plugin "tailwindcss-noise";
 
+/* Typsnitt (ingår i projektet). Rubriker: Anton, en tillfällig Impact-liknande font. Byt här när du valt typsnitt. */
+@import "@fontsource/anton/latin-400.css";
+@import "@fontsource/jetbrains-mono/latin-400.css";
+
 @theme {
-    /* COLORS */
-    --color-base-100: oklch(14% 0.004 49.25);
-    --color-base-200: oklch(21% 0.006 56.043);
-    --color-base-300: oklch(26% 0.007 34.298);
-    --color-base-400: oklch(37% 0.01 67.558);
-    --color-base-500: oklch(44% 0.011 73.639);
-    --color-base-600: oklch(55% 0.013 58.071);
-    --color-base-700: oklch(70% 0.01 56.259);
-    --color-base-800: oklch(86% 0.005 56.366);
-    --color-base-900: oklch(98% 0.001 106.423);
-
-    /* FONTS */
-    --font-grunge: var(--font-grunge);
-    --font-mono: var(--font-mono);
-
-    /* TEXT SIZES */
-    --text-216: 13.5rem;
-    --text-128: 8rem;
-    --text-96: 6rem;
-    --text-80: 5rem;
-    --text-64: 4rem;
-    --text-48: 3rem;
-    --text-40: 2.5rem;
-    --text-32: 2rem;
-    --text-24: 1.5rem;
-    --text-20: 1.25rem;
-    --text-16: 1rem;
-    --text-12: 0.75rem;
-
-    /* ANIMATIONS */
-    --animate-spin: spin 5s linear infinite;
-    @keyframes spin {
-        from {
-          transform: rotate(0deg);
-        }
-        to {
-          transform: rotate(360deg);
-        }
-    }
-
-    /* BREAKPOINTS */
-    --breakpoint-xsm: 320px;
-    --breakpoint-sm: 480px;
-    --breakpoint-md: 768px;
-    --breakpoint-lg: 1200px;
-    --breakpoint-xl: 1440px;
+    --color-ink: #070707;
+    --color-paper: #ededeb;
+    --color-dim: #8a8a88;
+    --color-accent: #d33a2c;
+    --font-mono: "JetBrains Mono", ui-monospace, monospace;
+    --font-display: "Anton", Impact, "Arial Black", sans-serif;
+    --font-sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
 }
+
+html { background: var(--color-ink); color: var(--color-paper); }
+body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+::selection { background: var(--color-accent); color: white; }
+
+/* ---------- VINYLEN ---------- */
+.vinyl-stage { position: relative; }
+.vinyl { position: relative; aspect-ratio: 1; border-radius: 50%; }
+.vinyl__disc {
+    position: absolute; inset: 0; border-radius: 50%;
+    /* silvrig, lite genomskinlig skiva + spår */
+    background:
+        repeating-radial-gradient(circle at 50% 50%, rgba(0,0,0,.14) 0 1px, rgba(255,255,255,.05) 1px 2px, transparent 2px 4px),
+        radial-gradient(circle at 50% 50%, transparent 0 33%, rgba(255,255,255,.08) 33.5%, transparent 36%, transparent 96%, rgba(255,255,255,.35) 98.5%, rgba(0,0,0,.4) 100%),
+        radial-gradient(circle at 50% 45%, #a8abaf, #6f7276 70%, #55585c);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.25);
+    will-change: transform;
+}
+.vinyl__label {
+    position: absolute; inset: 33%; border-radius: 50%; overflow: hidden;
+    box-shadow: 0 0 0 2px rgba(0,0,0,.25), 0 0 0 5px rgba(255,255,255,.12);
+}
+.vinyl__label img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vinyl__hole {
+    position: absolute; left: 50%; top: 50%; width: 3.2%; aspect-ratio: 1; translate: -50% -50%;
+    border-radius: 50%; background: #f4f4f2; box-shadow: inset 0 1px 2px rgba(0,0,0,.5);
+}
+/* ljusreflexen roterar inte med skivan (ljuset står still) */
+.vinyl__sheen {
+    position: absolute; inset: 0; border-radius: 50%; pointer-events: none; mix-blend-mode: screen;
+    background: conic-gradient(from var(--sheen, -45deg),
+        transparent 0deg, rgba(255,255,255,.55) 14deg, transparent 32deg,
+        transparent 180deg, rgba(255,255,255,.45) 194deg, transparent 212deg, transparent 360deg);
+    -webkit-mask: radial-gradient(circle, transparent 0 33%, #000 34%);
+            mask: radial-gradient(circle, transparent 0 33%, #000 34%);
+    filter: blur(6px);
+}
+.vinyl__shadow {
+    position: absolute; inset: 4%; border-radius: 50%; background: #000; filter: blur(40px); opacity: .7;
+    transform: translate(var(--sx, 0px), var(--sy, 30px));
+}
+
+/* ---------- FODRAL I BEATLISTAN ---------- */
+.sleeve { --w: 100%; position: relative; display: block; width: 100%; aspect-ratio: 1; }
+.sleeve__vinyl {
+    position: absolute; top: 3%; bottom: 3%; left: 3%; aspect-ratio: 1;
+    transform: translateX(47%) rotate(0deg);
+    transition: transform .8s cubic-bezier(.2,.8,.2,1);
+}
+.sleeve__cover {
+    position: absolute; inset: 0; z-index: 2; box-shadow: 0 20px 40px -10px rgba(0,0,0,.8), inset 0 0 0 1px rgba(255,255,255,.06);
+    transition: transform .6s cubic-bezier(.2,.8,.2,1);
+}
+.sleeve__cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sleeve__cover::after { /* lite pappersstruktur över omslaget */
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(115deg, rgba(255,255,255,.08), transparent 40%, rgba(0,0,0,.25));
+}
+.group:hover .sleeve__vinyl, .group:focus-visible .sleeve__vinyl { transform: translateX(78%) rotate(200deg); }
+.group:hover .sleeve__cover, .group:focus-visible .sleeve__cover { transform: translateX(-4%); }
+
+@media (prefers-reduced-motion: reduce) {
+    .sleeve__vinyl, .sleeve__cover { transition: none; }
+}
+
+/* ---------- SIDLEDES BEATRAD ---------- */
+.shelf {
+    display: flex; gap: 2.5rem; overflow-x: auto; overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory; scroll-padding-inline: 2.5rem;
+    padding: 1rem 2.5rem 2rem; scrollbar-width: none; cursor: grab;
+    -webkit-mask: linear-gradient(90deg, transparent, #000 2.5rem, #000 calc(100% - 4rem), transparent);
+            mask: linear-gradient(90deg, transparent, #000 2.5rem, #000 calc(100% - 4rem), transparent);
+}
+.shelf::-webkit-scrollbar { display: none; }
+.shelf.is-dragging { cursor: grabbing; scroll-snap-type: none; }
+.shelf.is-dragging a { pointer-events: none; }
+.shelf__item { flex: 0 0 clamp(260px, 30vw, 420px); scroll-snap-align: start; }
+.shelf-btn {
+    width: 2.5rem; height: 2.5rem; border: 1px solid color-mix(in srgb, var(--color-paper) 30%, transparent);
+    display: grid; place-items: center; transition: background .2s, color .2s, opacity .2s;
+}
+.shelf-btn:hover:not(:disabled) { background: var(--color-paper); color: var(--color-ink); }
+.shelf-btn:disabled { opacity: .25; }
+[data-shelf-static] .shelf-btn { display: none; }
+@media (max-width: 767px) { .shelf { scroll-padding-inline: 1.5rem; padding-inline: 1.5rem; } }
+
+/* ---------- TYPOGRAFI (brutalistisk) ---------- */
+.display { font-family: var(--font-display); text-transform: uppercase; line-height: .86; letter-spacing: -.01em; font-weight: 400; }
+.h-mega { font-size: clamp(4.5rem, 17vw, 20rem); }
+.h-xl   { font-size: clamp(3.5rem, 11vw, 12rem); }
+.h-lg   { font-size: clamp(2.5rem, 6vw, 6rem); }
+.label  { font-family: var(--font-mono); font-size: .75rem; text-transform: uppercase; letter-spacing: .2em; }
+
+/* ---------- KNAPPAR ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .6em; padding: .9em 1.4em;
+    font-family: var(--font-mono); font-size: .8rem; text-transform: uppercase; letter-spacing: .15em;
+    border: 1px solid color-mix(in srgb, var(--color-paper) 35%, transparent); transition: background .2s, color .2s, border-color .2s; }
+.btn:hover { background: var(--color-paper); color: var(--color-ink); border-color: var(--color-paper); }
+.btn--solid { background: var(--color-paper); color: var(--color-ink); border-color: var(--color-paper); }
+.btn--solid:hover, .btn--accent:hover { background: var(--color-accent); color: white; border-color: var(--color-accent); }
+.btn--accent { background: var(--color-accent); color: white; border-color: var(--color-accent); }
+.btn--accent:hover { background: var(--color-paper); color: var(--color-ink); border-color: var(--color-paper); }
+.btn .arrow { transition: transform .25s; }
+.btn:hover .arrow { transform: translateX(4px); }
+
+/* ---------- SKROLLEFFEKTER ---------- */
+/* element som tonar fram när de kommer in i bild */
+[data-reveal] { opacity: 0; transform: translateY(48px); transition: opacity 1s cubic-bezier(.2,.7,.2,1), transform 1s cubic-bezier(.2,.7,.2,1); transition-delay: var(--d, 0ms); }
+[data-reveal].is-in { opacity: 1; transform: none; }
+/* "arket" som glider upp över vinylen */
+.sheet { position: relative; z-index: 20; background: var(--color-ink); border-radius: 2.5rem 2.5rem 0 0; box-shadow: 0 -30px 60px rgba(0,0,0,.6); }
+@media (max-width: 767px) { .sheet { border-radius: 1.5rem 1.5rem 0 0; } }
+@media (prefers-reduced-motion: reduce) {
+    [data-reveal] { opacity: 1; transform: none; transition: none; }
+}
+
+/* ---------- VANLIGA FRÅGOR ---------- */
+.faq summary { list-style: none; cursor: pointer; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq .plus { transition: transform .3s; }
+.faq[open] .plus { transform: rotate(45deg); }

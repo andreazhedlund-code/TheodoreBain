@@ -1,0 +1,54 @@
+---
+import type { CollectionEntry } from "astro:content";
+import Vinyl from "./Vinyl.astro";
+
+interface Props { beat: CollectionEntry<"beats">; eyebrow?: string; sticky?: boolean }
+const { beat, eyebrow = "Senaste beat", sticky = false } = Astro.props;
+const b = beat.data;
+const meta = [b.bpm && `${b.bpm} BPM`, b.tonart].filter(Boolean).join(" · ");
+---
+
+<section class:list={["px-6", sticky ? "sticky top-0 h-svh" : "min-h-svh"]} data-beat-hero>
+<div class="h-full min-h-svh flex flex-col items-center justify-center gap-6 pt-20 pb-8 origin-center will-change-transform" data-depth={sticky ? "sticky" : undefined}>
+	<button type="button" class="block w-[min(80vw,52svh,600px)] cursor-pointer" aria-label={b.ljud ? `Spela ${b.titel}` : b.titel} data-play-toggle>
+		<Vinyl label={b.etikett} alt={`${b.titel} – etikett`} interactive />
+	</button>
+
+	<div class="text-center flex flex-col items-center gap-3">
+		<p class="label text-dim" data-reveal>{eyebrow}{meta && <> · {meta}</>}</p>
+		<h1 class="display text-[clamp(2.75rem,7vw,6.5rem)]" data-reveal style="--d:100ms">{b.titel}</h1>
+		<div class="flex gap-3 mt-2" data-reveal style="--d:200ms">
+			{b.ljud && (
+				<button type="button" class="btn" data-play-toggle data-play-text>
+					▶ Spela
+				</button>
+			)}
+			{b.kopLank && (
+				<a href={b.kopLank} class="btn btn--solid">Köp / leasa <span class="arrow">→</span></a>
+			)}
+		</div>
+	</div>
+
+</div>
+	{b.ljud && <audio src={b.ljud} preload="none" data-audio></audio>}
+</section>
+
+<script>
+	document.querySelectorAll<HTMLElement>("[data-beat-hero]").forEach((hero) => {
+		const audio = hero.querySelector<HTMLAudioElement>("[data-audio]");
+		const stage = hero.querySelector<HTMLElement>("[data-vinyl-stage]")!;
+		const label = hero.querySelector<HTMLElement>("[data-play-text]");
+		if (!audio) return;
+		const sync = () => {
+			const playing = !audio.paused;
+			stage.dataset.playing = String(playing);
+			if (label) label.textContent = playing ? "❚❚ Paus" : "▶ Spela";
+		};
+		hero.querySelectorAll("[data-play-toggle]").forEach((btn) =>
+			btn.addEventListener("click", () => (audio.paused ? audio.play() : audio.pause()))
+		);
+		audio.addEventListener("play", sync);
+		audio.addEventListener("pause", sync);
+		audio.addEventListener("ended", sync);
+	});
+</script>
