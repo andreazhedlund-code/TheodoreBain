@@ -1,12 +1,12 @@
 ---
-import { namn, meny, sociala, kontakt } from "../data/sajt";
+import { namn, meny, sociala } from "../data/sajt";
 ---
 
 <footer class="relative z-20 bg-ink border-t border-paper/15 px-5 md:px-10 pt-16 pb-8">
 	<div class="grid gap-12 md:grid-cols-[2fr_1fr_1fr]">
 		<div class="flex flex-col gap-6 items-start">
 			<p class="label text-dim">Got a project?</p>
-			<a href={`mailto:${kontakt.epost}`} class="display text-[clamp(1.75rem,3.6vw,3.5rem)] hover:text-accent transition-colors break-words">{kontakt.epost}</a>
+			<a href="/contact" class="display text-[clamp(1.75rem,3.6vw,3.5rem)] hover:text-accent transition-colors">Say hello</a>
 			<a href="/contact" class="btn btn--accent">Book a custom beat, mix or master <span class="arrow">→</span></a>
 		</div>
 		<div>

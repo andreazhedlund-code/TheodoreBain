@@ -11,15 +11,15 @@ import { kontakt, sociala, tjanster } from "../data/sajt";
 
 		<div class="grid md:grid-cols-2 gap-12 mt-12">
 			<div class="flex flex-col gap-6 items-start" data-reveal style="--d:150ms">
-				<a href={`mailto:${kontakt.epost}`} class="display text-[clamp(1.75rem,3.6vw,3.5rem)] hover:text-accent transition-colors break-words">{kontakt.epost}</a>
+				<p class="text-xl text-dim max-w-md">Custom beats, mixing, mastering or something else. Use the form and I'll get back to you.</p>
 				{kontakt.telefon && <a href={`tel:${kontakt.telefon}`} class="text-xl">{kontakt.telefon}</a>}
 				<ul class="flex flex-wrap gap-x-6 gap-y-2 label">
 					{sociala.map((s) => <li><a href={s.lank} target="_blank" rel="noopener" class="hover:text-accent">{s.titel} ↗</a></li>)}
 				</ul>
 			</div>
 
-			<!-- Formuläret öppnar besökarens e-postprogram med allt ifyllt (inget konto behövs) -->
-			<form id="form" class="flex flex-col gap-4 scroll-mt-28" data-reveal style="--d:220ms" data-mail={kontakt.epost}>
+			<!-- Skickas via Web3Forms till affärsmejlen. Adressen syns aldrig på sidan. -->
+			<form id="form" class="flex flex-col gap-4 scroll-mt-28" data-reveal style="--d:220ms" data-key={kontakt.formNyckel}>
 				<p class="label text-dim">What do you want to book?</p>
 				<div class="flex flex-wrap gap-2" role="radiogroup">
 					{[...tjanster.map((t) => t.titel), "Other"].map((t, i) => (
@@ -30,8 +30,11 @@ import { kontakt, sociala, tjanster } from "../data/sajt";
 					))}
 				</div>
 				<input name="namn" required placeholder="Your name" class="bg-transparent border-b border-paper/30 py-3 text-lg outline-none focus:border-accent" />
+				<input name="epost" type="email" required placeholder="Your email" class="bg-transparent border-b border-paper/30 py-3 text-lg outline-none focus:border-accent" />
+				<input type="checkbox" name="botcheck" class="hidden" tabindex="-1" autocomplete="off" />
 				<textarea name="meddelande" required rows="5" placeholder="Tell me about the track: references, tempo, deadline …" class="bg-transparent border-b border-paper/30 py-3 text-lg outline-none focus:border-accent resize-none"></textarea>
 				<button class="btn btn--accent self-start mt-2">Send request <span class="arrow">→</span></button>
+				<p id="form-status" class="text-dim" aria-live="polite"></p>
 			</form>
 		</div>
 	</section>
@@ -43,10 +46,35 @@ import { kontakt, sociala, tjanster } from "../data/sajt";
 	// preselect the service when arriving via a "Book" button
 	const vald = new URLSearchParams(location.search).get("service");
 	if (vald) form.querySelectorAll<HTMLInputElement>('input[name="service"]').forEach((r) => (r.checked = r.value === vald));
-	form.addEventListener("submit", (e) => {
+	const status = document.querySelector<HTMLParagraphElement>("#form-status")!;
+	const knapp = form.querySelector<HTMLButtonElement>("button")!;
+	form.addEventListener("submit", async (e) => {
 		e.preventDefault();
 		const d = new FormData(form);
-		const amne = `Booking: ${d.get("service")} – ${d.get("namn")}`;
-		location.href = `mailto:${form.dataset.mail}?subject=${encodeURIComponent(amne)}&body=${encodeURIComponent(String(d.get("meddelande")))}`;
+		if (d.get("botcheck")) return;
+		knapp.disabled = true;
+		status.textContent = "Sending …";
+		try {
+			const svar = await fetch("https://api.web3forms.com/submit", {
+				method: "POST",
+				headers: { "Content-Type": "application/json", Accept: "application/json" },
+				body: JSON.stringify({
+					access_key: form.dataset.key,
+					subject: `Booking: ${d.get("service")} – ${d.get("namn")}`,
+					from_name: "theodorebain website",
+					name: d.get("namn"),
+					email: d.get("epost"),
+					service: d.get("service"),
+					message: d.get("meddelande"),
+				}),
+			}).then((r) => r.json());
+			if (!svar.success) throw new Error(svar.message);
+			form.reset();
+			status.textContent = "Got it. I'll get back to you soon.";
+		} catch {
+			status.textContent = "Something went wrong. Try again in a minute.";
+		} finally {
+			knapp.disabled = false;
+		}
 	});
 </script>
