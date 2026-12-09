@@ -3,7 +3,11 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "theodorebain",
   "compatibility_date": "2026-11-01",
-  // gör sidan nåbar på theodorebain.andreazhedlund.workers.dev (tills du kopplar en egen domän)
+  // egna domänen. Den gamla workers.dev-adressen ligger kvar som reserv.
+  "routes": [
+    { "pattern": "theodorebain.art", "custom_domain": true },
+    { "pattern": "www.theodorebain.art", "custom_domain": true }
+  ],
   "workers_dev": true,
   "preview_urls": true,
   // krävs för förhandsvisningar av förslag (npx wrangler preview)
