@@ -15,7 +15,7 @@ const beats = defineCollection({
         omslag: image().optional(),  // fyrkantig bild på pappersfodralet (annars ett svart fodral med titeln)
         etikett: image().optional(), // bara mittenbilden, om du inte har en hel vinyl-PNG
         ljud: z.string().optional(),     // t.ex. "/audio/mitt-beat.mp3" (fil i public/audio/)
-        kopLank: z.string().optional(),  // länk till BeatStars/Airbit e.d.
+        kopLank: z.string().optional(),  // länk till beatet på Airbit
         taggar: z.array(z.string()).default([]),
         utkast: z.boolean().default(false), // true = visas inte på sidan
     }).refine((b) => b.vinyl || b.etikett, { message: "Ange antingen vinyl eller etikett" }),
