@@ -6,12 +6,17 @@ import Services from "../components/Services.astro";
 import PortfolioList from "../components/PortfolioList.astro";
 import AboutTeaser from "../components/AboutTeaser.astro";
 import Faq from "../components/Faq.astro";
+import Vault from "../components/Vault.astro";
 import { getBeats, getPortfolio } from "../lib/beats";
 
 // Nyaste beatet hamnar automatiskt på startsidans vinyl
 const beats = await getBeats();
 const [latest, ...rest] = beats;
 const portfolio = (await getPortfolio()).slice(0, 3);
+
+// Sektionsnummer räknas upp automatiskt efter vilka sektioner som visas
+let n = 0;
+const nr = () => String(++n).padStart(2, "0");
 ---
 
 <Layout title="Beats" description="Theodore Bain – producer. Beats, custom beats, mixing and mastering.">
@@ -19,10 +24,11 @@ const portfolio = (await getPortfolio()).slice(0, 3);
 
 	<!-- allt nedanför glider upp som ett ark över vinylen -->
 	<div class="sheet">
-		{rest.length > 0 && <BeatGrid beats={rest} heading="Beats" nr="01" allLink />}
-		<Services nr="02" />
-		{portfolio.length > 0 && <PortfolioList items={portfolio} nr="03" allLink />}
-		<AboutTeaser nr={portfolio.length > 0 ? "04" : "03"} />
-		<Faq nr={portfolio.length > 0 ? "05" : "04"} />
+		{rest.length > 0 && <BeatGrid beats={rest} heading="Beats" nr={nr()} allLink />}
+		<Vault nr={nr()} />
+		<Services nr={nr()} />
+		{portfolio.length > 0 && <PortfolioList items={portfolio} nr={nr()} allLink />}
+		<AboutTeaser nr={nr()} />
+		<Faq nr={nr()} />
 	</div>
 </Layout>
