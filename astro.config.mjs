@@ -9,5 +9,5 @@ export default defineConfig({
   },
   integrations: [sitemap()],
   // Byt till din riktiga adress när du har en egen domän
-  site: "https://theodorebain.pages.dev"
+  site: "https://theodorebain.art"
 });
