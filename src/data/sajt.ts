@@ -21,10 +21,8 @@ export const kontakt = {
 };
 
 export const sociala = [
-	{ titel: "Instagram", lank: "https://instagram.com/" },
 	{ titel: "YouTube", lank: "https://www.youtube.com/@BainTheodore" },
 	{ titel: "TikTok", lank: "https://www.tiktok.com/@theodore_bain" },
-	{ titel: "Spotify", lank: "https://spotify.com/" },
 	{ titel: "Airbit", lank: "https://airbit.com/baininquiries" },
 ];
 
