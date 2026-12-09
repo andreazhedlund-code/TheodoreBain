@@ -16,7 +16,10 @@ export const meny = [
 
 // Kontakt (platshållare – byt till dina riktiga uppgifter)
 export const kontakt = {
-	epost: "hello@theodorebain.se",
+	// Mejladressen visas aldrig på sidan (skydd mot spam-robotar).
+	// Formuläret skickas via Web3Forms till bain.inquiries@gmail.com.
+	// Nyckeln är publik (den kan bara skicka till den adressen).
+	formNyckel: "f6ac0432-2228-4f13-81bc-0764ef04c7d7",
 	telefon: "",
 };
 
