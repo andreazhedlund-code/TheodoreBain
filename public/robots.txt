@@ -1,0 +1,3 @@
+User-agent: *
+Disallow: /
+# TILLFÄLLIGT tills lansering. Ersätt med "Allow: /" och sitemap-raden vid lansering.
