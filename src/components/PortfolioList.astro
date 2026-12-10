@@ -7,7 +7,7 @@ const { items, nr = "03", allLink = false, rubrik = true } = Astro.props;
 ---
 
 <!-- Portfolio i full bredd: nummer, liten rubrik, text till höger, JÄTTESTORT ord och bild -->
-<section class="py-16 md:py-24" id="portfolio">
+<section class="py-24 md:py-40" id="portfolio">
 	{rubrik && <SectionHead nr={nr} titel="Portfolio" under="Production · Mix · Master" lank={allLink ? { titel: "Full portfolio", href: "/portfolio" } : undefined} />}
 	<ol class="mt-10">
 		{items.map((p, i) => {

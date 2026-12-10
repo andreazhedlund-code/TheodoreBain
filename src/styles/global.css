@@ -11,13 +11,22 @@
     --color-dim: #8a8a88;
     --color-accent: #d33a2c;
     --font-mono: "JetBrains Mono", ui-monospace, monospace;
-    --font-display: "Anton", Impact, "Arial Black", sans-serif;
+    --font-display: "Comico", "Anton", Impact, sans-serif; /* alla stora rubriker = Comico */
+    --font-brand: "Anton", Impact, "Arial Black", sans-serif;
+    --font-comico: "Comico", "Anton", Impact, sans-serif;
     --font-sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
 }
 
 html { background: var(--color-ink); color: var(--color-paper); }
 body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 ::selection { background: var(--color-accent); color: white; }
+
+/* Rubriktypsnitt: Comico (Frode Helland / Indian Type Foundry, fontshare.com) */
+@font-face {
+    font-family: "Comico";
+    src: url("/fonts/Comico-Regular.woff2") format("woff2"), url("/fonts/Comico-Regular.woff") format("woff");
+    font-weight: 400; font-style: normal; font-display: swap;
+}
 
 /* ---------- VINYLEN ---------- */
 .vinyl-stage { position: relative; }
@@ -103,6 +112,9 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 @media (max-width: 767px) { .shelf { scroll-padding-inline: 1.5rem; padding-inline: 1.5rem; } }
 
 /* ---------- TYPOGRAFI (brutalistisk) ---------- */
+.display--brand { font-family: var(--font-brand) !important; }  /* namnet "Theodore Bain" behåller Anton */
+.display--comico { font-family: var(--font-comico) !important; }
+.display--anton { font-family: var(--font-brand) !important; } /* undantag: långa meningar och tecken */
 .display { font-family: var(--font-display); text-transform: uppercase; line-height: .86; letter-spacing: -.01em; font-weight: 400; }
 .h-mega { font-size: clamp(4.5rem, 17vw, 20rem); }
 .h-xl   { font-size: clamp(3.5rem, 11vw, 12rem); }
@@ -160,3 +172,28 @@ body::after {
     50% { transform: translate(2%, -3%); } 75% { transform: translate(-2%, -1%); } 100% { transform: translate(0, 0); }
 }
 @media (prefers-reduced-motion: reduce) { body::after { animation: none; } }
+
+/* ---------- Studiovideo: helbild som kommer upp med sidan ---------- */
+.studio { position: relative; border-radius: inherit; overflow: hidden; }
+.studio__stick { position: relative; width: 100%; aspect-ratio: 3 / 2; max-height: 100svh; min-height: 32rem; overflow: hidden; border-radius: inherit; }
+.studio__frame { position: absolute; inset: 0; overflow: hidden; background: #0b0b0b; border-radius: inherit; }
+.studio__video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.studio__shade { position: absolute; inset: 0; background:
+	linear-gradient(to top, rgba(0,0,0,.8), rgba(0,0,0,0) 55%),
+	radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,.55) 100%); }
+/* avsiktligt retrogryn ovanpå videon */
+.studio__grain { position: absolute; inset: -50%; pointer-events: none; opacity: .22; mix-blend-mode: overlay;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+	animation: studio-grain .5s steps(4) infinite; }
+@keyframes studio-grain { 0%{transform:translate(0,0)} 25%{transform:translate(-3%,2%)} 50%{transform:translate(2%,-3%)} 75%{transform:translate(-2%,-1%)} 100%{transform:translate(0,0)} }
+.studio__ph { position: absolute; top: 6.5rem; right: 2.5rem; color: rgba(255,255,255,.45); white-space: nowrap; }
+.studio__text { position: absolute; inset: auto 0 0 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 2rem; }
+.studio__line { display: block; overflow: hidden; }
+.studio__line > span { display: block; transform: translateY(105%); transition: transform .9s cubic-bezier(.2,.7,.1,1) calc(var(--i) * 110ms); }
+.studio__fade { opacity: 0; transform: translateY(12px); transition: opacity .7s .3s, transform .7s .3s; }
+.studio.is-open .studio__line > span { transform: none; }
+.studio.is-open .studio__fade { opacity: 1; transform: none; }
+.studio__arrow { display: inline-block; animation: studio-bob 1.6s ease-in-out infinite; }
+@keyframes studio-bob { 50% { transform: translateY(4px); } }
+@media (max-aspect-ratio: 4/5) { .studio__stick { aspect-ratio: auto; height: 100svh; } }
+@media (prefers-reduced-motion: reduce) { .studio__grain { animation: none; } }

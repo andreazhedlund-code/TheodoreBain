@@ -1,0 +1,49 @@
+---
+// Studiovideon: en hel sektion som kommer upp med sidan när man skrollar förbi vinylen.
+// Rubriken nere till vänster, liten text nere till höger (som referenssidan).
+import { studio } from "../data/sajt";
+---
+
+<section class="studio" data-studio>
+	<div class="studio__stick">
+		<div class="studio__frame">
+			<video class="studio__video" muted loop playsinline preload="none" data-studio-video
+				data-desktop={studio.video} data-desktop-bild={studio.bild}
+				data-mobil={studio.videoMobil} data-mobil-bild={studio.bildMobil}></video>
+			<div class="studio__shade"></div>
+			<div class="studio__grain" aria-hidden="true"></div>
+			{studio.platshallare && <p class="label studio__ph">Placeholder · studio video coming soon</p>}
+		</div>
+
+		<div class="studio__text px-5 md:px-10 pb-8 md:pb-12" data-studio-text>
+			<div class="max-w-[42rem] flex flex-col items-start gap-6">
+				<h2 class="display display--comico h-xl studio__lines">
+					{studio.rubrik.map((rad, i) => <span class="studio__line" style={`--i:${i}`}><span>{rad}</span></span>)}
+				</h2>
+				<p class="text-paper/80 max-w-md text-lg studio__fade">{studio.text}</p>
+				<a href={studio.knapp.lank} class="btn studio__fade">{studio.knapp.titel} <span class="arrow">→</span></a>
+			</div>
+			<p class="label text-dim hidden md:flex items-center gap-3 studio__fade">Scroll <span class="studio__arrow">↓</span></p>
+		</div>
+	</div>
+</section>
+
+<script>
+	document.querySelectorAll<HTMLElement>("[data-studio]").forEach((sec) => {
+		const video = sec.querySelector<HTMLVideoElement>("[data-studio-video]")!;
+		// Stående video på mobil (smal skärm), liggande på dator
+		const stående = matchMedia("(max-aspect-ratio: 4/5)").matches;
+		const d = video.dataset;
+		video.poster = (stående ? d.mobilBild : d.desktopBild) || "";
+		video.src = (stående ? d.mobil : d.desktop) || "";
+		video.preload = "metadata";
+		// Spela bara när videon syns (sparar batteri och data)
+		new IntersectionObserver(([e]) => {
+			if (e.isIntersecting) video.play().catch(() => {});
+			else video.pause();
+		}, { threshold: 0.15 }).observe(sec);
+
+		// Texten glider in när halva videon syns
+		new IntersectionObserver(([e]) => { if (e.isIntersecting) sec.classList.add("is-open"); }, { threshold: 0.45 }).observe(sec);
+	});
+</script>

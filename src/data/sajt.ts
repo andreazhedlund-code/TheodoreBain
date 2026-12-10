@@ -67,3 +67,18 @@ export const fragor = [
 	{ fraga: "How do I send files for mixing?", svar: "Placeholder: export each track as a WAV file from the same start point and send them via WeTransfer or Google Drive." },
 	{ fraga: "How should I credit you?", svar: "Placeholder: write \"prod. Theodore Bain\" in the title or description." },
 ];
+
+// Studiovideon som dyker upp under vinylen på startsidan.
+// Byt ut filerna i public/video/ (samma namn) när du har filmat.
+// Tips: 20–30 sek, ingen ljud, 1920x1080, MP4 (H.264), helst under 15 MB.
+// Sätt platshallare till false när den riktiga videon ligger där.
+export const studio = {
+	video: "/video/studio.mp4", // liggande, för dator (vidvinkeln, beskuren så dörren inte syns)
+	bild: "/video/studio.jpg", // stillbild som visas innan videon laddat
+	videoMobil: "/video/studio-mobil.mp4", // stående, för mobil
+	bildMobil: "/video/studio-mobil.jpg",
+	platshallare: false,
+	rubrik: ["Made after", "midnight."],
+	text: "Every beat starts in the same room. Dark, loud, no shortcuts.",
+	knapp: { titel: "Book a session", lank: "/contact" },
+};
