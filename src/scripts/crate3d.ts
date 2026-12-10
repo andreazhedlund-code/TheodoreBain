@@ -5,12 +5,14 @@
 import * as THREE from "three";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 type Rec = { title: string; meta: string; src?: string; audio?: string; href: string; buy?: string; soon: boolean };
 
 // ---------- mått och känsla ----------
 const SLEEVE = 0.315; // ett LP-omslag är 31,5 cm
-const SLEEVE_T = 0.008;
+const SLEEVE_T = 0.004; // tunt omslag (det ritas så; fysiken är lite tjockare)
+const SLEEVE_R = 0.007; // lätt rundade hörn
 const CRATE = { w: 0.40, d: 0.36, h: 0.24, wall: 0.012 };
 const LIFT = 0.12; // så högt backen lyfts när man håller i den
 const MAX_TILT = THREE.MathUtils.degToRad(80); // så långt backen kan luta när man svingar den
@@ -86,7 +88,7 @@ export async function startCrate(root: HTMLElement) {
 	floorTex.colorSpace = THREE.SRGBColorSpace;
 	const floorMesh = new THREE.Mesh(
 		new THREE.PlaneGeometry(14, 14),
-		new THREE.MeshStandardMaterial({ color: "#3a3836", map: floorTex, roughness: 0.94, envMapIntensity: 0.2 }),
+		new THREE.MeshStandardMaterial({ color: "#242120", map: floorTex, roughness: 0.94, envMapIntensity: 0.12 }),
 	);
 	floorMesh.rotation.x = -Math.PI / 2;
 	floorMesh.receiveShadow = true;
@@ -171,10 +173,9 @@ export async function startCrate(root: HTMLElement) {
 	// ---------- skivorna ----------
 	type Item = Rec & { group: THREE.Group; sleeve: THREE.Mesh; disc: THREE.Mesh; body: RAPIER.RigidBody | null; col: RAPIER.Collider | null; inCrate: boolean; slot: number; out: number; spin: number; born: number; nudged: number; nudges: number; face: number; steerUntil: number };
 	const loader = new THREE.TextureLoader();
-	const sleeveGeo = new THREE.BoxGeometry(SLEEVE, SLEEVE, SLEEVE_T);
+	const sleeveGeo = sleeveGeometry();
 	const discGeo = new THREE.CylinderGeometry(0.149, 0.149, 0.003, 64);
 	discGeo.rotateX(Math.PI / 2); // skivans axel längs omslagets normal
-	const edgeMat = new THREE.MeshStandardMaterial({ color: "#cfc6b4", roughness: 0.9, envMapIntensity: 0.3 });
 	const discSide = new THREE.MeshStandardMaterial({ color: "#111", roughness: 0.4 });
 	const pickables: THREE.Object3D[] = [];
 
@@ -186,7 +187,9 @@ export async function startCrate(root: HTMLElement) {
 		const backTex = new THREE.CanvasTexture(backCanvas(rec, i));
 		backTex.colorSpace = THREE.SRGBColorSpace;
 		const coverMat = new THREE.MeshPhysicalMaterial({ map: coverTex, roughness: 0.62, clearcoat: 0.15, clearcoatRoughness: 0.6, envMapIntensity: 0.45 });
-		const sleeve = new THREE.Mesh(sleeveGeo, [edgeMat, edgeMat, edgeMat, edgeMat, coverMat, new THREE.MeshStandardMaterial({ map: backTex, roughness: 0.8, envMapIntensity: 0.3 })]);
+		// kanten har samma färg som omslaget (ingen vit ram), bara lite mörkare
+		const edgeMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(rec.soon ? COVERS[i % COVERS.length] : "#0c0c0c").multiplyScalar(0.8), roughness: 0.85, envMapIntensity: 0.3 });
+		const sleeve = new THREE.Mesh(sleeveGeo, [coverMat, new THREE.MeshStandardMaterial({ map: backTex, roughness: 0.8, envMapIntensity: 0.3 }), edgeMat]);
 		sleeve.castShadow = true; sleeve.receiveShadow = true;
 		group.add(sleeve);
 
@@ -325,8 +328,8 @@ export async function startCrate(root: HTMLElement) {
 	// ---------- skivor lämnar backen ----------
 	let emptyAt = 0;
 	const tmpV = new THREE.Vector3(), tmpQ = new THREE.Quaternion();
-	// i fysiken är omslaget 1,6 cm tjockt (det ritas tunnare) så att högar ligger stabilt
-	const REC_HALF_T = 0.008, EDGE_R = 0.005;
+	// i fysiken är omslaget 1 cm tjockt (det ritas tunnare) så att högar ligger stabilt
+	const REC_HALF_T = 0.005, EDGE_R = 0.0035;
 	/** I luften vrider sig omslaget gärna så att framsidan landar uppåt (oftast, inte alltid). */
 	function aimFace(it: Item, upChance: number, ms: number) {
 		it.face = Math.random() < upChance ? 1 : -1;
@@ -668,6 +671,31 @@ export async function startCrate(root: HTMLElement) {
 }
 
 // ================= texturer (ritas i canvas) =================
+
+/** Omslaget: tunn platta med lätt rundade hörn. Grupper: 0 framsida, 1 baksida, 2 kant. */
+function sleeveGeometry() {
+	const h = SLEEVE / 2, r = SLEEVE_R;
+	const shape = new THREE.Shape();
+	shape.moveTo(-h + r, -h);
+	shape.lineTo(h - r, -h); shape.quadraticCurveTo(h, -h, h, -h + r);
+	shape.lineTo(h, h - r); shape.quadraticCurveTo(h, h, h - r, h);
+	shape.lineTo(-h + r, h); shape.quadraticCurveTo(-h, h, -h, h - r);
+	shape.lineTo(-h, -h + r); shape.quadraticCurveTo(-h, -h, -h + r, -h);
+	const cap = new THREE.ShapeGeometry(shape, 6).toNonIndexed();
+	const pos = cap.getAttribute("position"), uv = cap.getAttribute("uv");
+	for (let k = 0; k < uv.count; k++) uv.setXY(k, (pos.getX(k) + h) / SLEEVE, (pos.getY(k) + h) / SLEEVE);
+	const front = cap.clone().translate(0, 0, SLEEVE_T / 2);
+	const back = cap.clone().rotateY(Math.PI).translate(0, 0, -SLEEVE_T / 2);
+	// bara kanten från en extrudering (locken har vi redan)
+	const ex = new THREE.ExtrudeGeometry(shape, { depth: SLEEVE_T, bevelEnabled: false, curveSegments: 6 }).translate(0, 0, -SLEEVE_T / 2);
+	const g = ex.groups[1];
+	const side = new THREE.BufferGeometry();
+	for (const name of ["position", "normal", "uv"]) {
+		const a = ex.getAttribute(name);
+		side.setAttribute(name, new THREE.BufferAttribute((a.array as Float32Array).slice(g.start * a.itemSize, (g.start + g.count) * a.itemSize), a.itemSize));
+	}
+	return mergeGeometries([front, back, side], true)!;
+}
 
 function noiseCanvas(n: number) {
 	const c = document.createElement("canvas");

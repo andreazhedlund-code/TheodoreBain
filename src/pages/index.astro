@@ -24,7 +24,7 @@ const nr = () => String(++n).padStart(2, "0");
 
 	<!-- allt nedanför glider upp som ett ark över vinylen -->
 	<div class="sheet">
-		{rest.length > 0 && <BeatGrid beats={rest} heading="Beats" nr={nr()} allLink />}
+		{rest.length > 0 && <BeatGrid beats={rest} heading="Records" nr={nr()} allLink />}
 		<Vault nr={nr()} />
 		<Services nr={nr()} />
 		{portfolio.length > 0 && <PortfolioList items={portfolio} nr={nr()} allLink />}

@@ -15,8 +15,8 @@ const MINST_ANTAL = 9;
 // De handskrivna tipsen (Comico-typsnittet)
 const TIPS = {
 	start: "lift the box and shake it",
-	stokigt: "look what a mess you've made",
-	utforska: "clean the room by reloading the page… or just drop the needle. your choice.",
+	stokigt: "look what a mess you made",
+	utforska: "hmm… clean up, or find your next record? your call.",
 };
 
 const beats = await getBeats();
@@ -55,7 +55,6 @@ for (let n = records.length + 1; records.length < MINST_ANTAL; n++) {
 		<div class="doodle-stack">
 			<div class="doodle doodle--mess" data-tip="mess">
 				<p>{TIPS.stokigt}</p>
-				<svg viewBox="0 0 300 24" aria-hidden="true" preserveAspectRatio="none"><path d="M4 14 C 40 4, 70 22, 110 12 S 190 4, 230 14 S 280 18, 296 8" /></svg>
 			</div>
 			<div class="doodle doodle--explore" data-tip="explore">
 				<svg viewBox="0 0 90 110" aria-hidden="true"><path d="M70 104 C 20 96, 6 60, 30 10" /><path d="M14 24 L 30 8 L 42 28" /></svg>
@@ -79,6 +78,8 @@ for (let n = records.length + 1; records.length < MINST_ANTAL; n++) {
 </section>
 
 <style is:global>
+	/* ingen linje mellan golvet och sidfoten: rummet tonar ut i svart */
+	body:has(.crate-scene) footer { border-top-color: transparent; }
 	@font-face {
 		font-family: "Comico";
 		src: url("/fonts/Comico-Regular.woff2") format("woff2"), url("/fonts/Comico-Regular.woff") format("woff");
@@ -89,7 +90,7 @@ for (let n = records.length + 1; records.length < MINST_ANTAL; n++) {
 	.crate-floor { position: absolute; inset: 0; overflow: hidden; background: #070707; user-select: none; -webkit-user-select: none; }
 	.crate-gl { position: absolute; inset: 0; }
 	.crate-gl canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; outline: none; }
-	.crate-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 55%, transparent 55%, rgba(7,7,7,.75) 100%); }
+	.crate-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 75% 70% at 50% 58%, transparent 35%, rgba(7,7,7,.65) 75%, #070707 100%), linear-gradient(to bottom, #070707 0, transparent 18%, transparent 62%, #070707 100%); }
 
 	/* ---------- handskrivna tips ---------- */
 	.doodle {
@@ -114,8 +115,6 @@ for (let n = records.length + 1; records.length < MINST_ANTAL; n++) {
 	}
 	.doodle-stack .doodle { position: relative; }
 	.doodle--mess { text-align: center; font-size: clamp(1.9rem, 5vw, 3.6rem); rotate: -3deg; }
-	.doodle--mess svg { width: 100%; height: 1.1rem; display: block; margin-top: .2rem; }
-	.doodle--mess path { stroke: var(--color-accent); stroke-width: 4; stroke-dasharray: 600; stroke-dashoffset: 600; }
 	.doodle--explore {
 		width: min(26rem, 84vw); font-size: clamp(1.05rem, 2vw, 1.45rem); rotate: 2deg; display: flex; gap: .4rem; align-items: flex-end;
 	}
