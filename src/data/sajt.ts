@@ -6,7 +6,8 @@ export const namn = "Theodore Bain";
 
 // Menyn uppe till höger (ordningen här = ordningen på sidan)
 export const meny = [
-	{ titel: "Beats", lank: "/beats" },
+	{ titel: "Records", lank: "/beats" },
+	{ titel: "The Crate", lank: "/crate" },
 	{ titel: "The Vault", lank: "/#vault" },
 	// { titel: "Portfolio", lank: "/portfolio" }, // av tills det finns riktiga projekt i src/content/portfolio/
 	{ titel: "Services", lank: "/#services" },

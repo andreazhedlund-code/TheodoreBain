@@ -1,0 +1,145 @@
+---
+// Vinyllådan i 3D (Three.js + cannon-es): en orange plastback med skivor i omslag.
+// Själva 3D-koden ligger i src/scripts/crate3d.ts.
+import { getImage } from "astro:assets";
+import { getBeats } from "../lib/beats";
+import { sociala } from "../data/sajt";
+
+// Köplänk: beatets egen Airbit-länk (kopLank) om den finns, annars Airbit-profilen
+const AIRBIT = sociala.find((s) => s.titel === "Airbit")?.lank ?? "/contact";
+
+// Hur många skivor lådan ska innehålla. Finns det färre riktiga beats fylls
+// lådan på med "Coming soon"-skivor (bara för testet, ta bort när katalogen växer).
+const MINST_ANTAL = 9;
+
+// De handskrivna tipsen (Comico-typsnittet)
+const TIPS = {
+	start: "lift the box and shake it",
+	stokigt: "look what a mess you made",
+	utforska: "cleaning can wait. your next record can't. click on one.",
+};
+
+const beats = await getBeats();
+const records = await Promise.all(
+	beats.map(async (beat) => {
+		const b = beat.data;
+		const bild = b.vinyl ?? b.etikett;
+		const img = bild ? await getImage({ src: bild, width: 768, format: "webp" }) : null;
+		return {
+			title: b.titel,
+			meta: [b.bpm && `${b.bpm} BPM`, b.tonart].filter(Boolean).join(" · "),
+			src: img?.src,
+			audio: b.ljud,
+			href: `/beats/${beat.id}`,
+			buy: b.kopLank ?? AIRBIT,
+			soon: false,
+		};
+	}),
+);
+for (let n = records.length + 1; records.length < MINST_ANTAL; n++) {
+	records.push({ title: `No. ${String(n).padStart(3, "0")}`, meta: "Coming soon", src: undefined, audio: undefined, href: "", buy: undefined, soon: true });
+}
+---
+
+<section class="crate-scene" data-crate-scene data-records={JSON.stringify(records)}>
+	<div class="crate-floor">
+		<div class="crate-gl" data-gl></div>
+		<div class="crate-vignette"></div>
+
+		<!-- tips 1: pekar på lådan -->
+		<div class="doodle doodle--start" data-tip="start">
+			<p>{TIPS.start}</p>
+			<svg viewBox="0 0 120 90" aria-hidden="true"><path d="M8 6 C 40 4, 88 18, 96 66" /><path d="M82 56 L 97 70 L 106 50" /></svg>
+		</div>
+		<!-- tips 2 och 3: när allt ligger på golvet -->
+		<div class="doodle-stack">
+			<div class="doodle doodle--mess" data-tip="mess">
+				<p>{TIPS.stokigt}</p>
+			</div>
+			<div class="doodle doodle--explore" data-tip="explore">
+				<svg viewBox="0 0 90 110" aria-hidden="true"><path d="M70 104 C 20 96, 6 60, 30 10" /><path d="M14 24 L 30 8 L 42 28" /></svg>
+				<p>{TIPS.utforska}</p>
+			</div>
+		</div>
+
+		<div class="crate-toast label" data-toast></div>
+
+		<div class="crate-bar" data-bar hidden>
+			<div class="min-w-0">
+				<a class="display text-2xl md:text-3xl truncate block hover:text-accent transition-colors" data-bar-link data-bar-title></a>
+				<p class="label text-dim whitespace-nowrap" data-bar-meta></p>
+			</div>
+			<div class="flex gap-2 shrink-0">
+				<button type="button" class="btn !px-3 md:!px-4" data-bar-toggle>❚❚</button>
+				<a class="btn btn--accent !px-3 md:!px-5" data-bar-buy target="_blank" rel="noopener">License <span class="arrow">→</span></a>
+			</div>
+		</div>
+	</div>
+</section>
+
+<style is:global>
+	/* ingen linje mellan golvet och sidfoten: rummet tonar ut i svart */
+	body:has(.crate-scene) footer { border-top-color: transparent; }
+	@font-face {
+		font-family: "Comico";
+		src: url("/fonts/Comico-Regular.woff2") format("woff2"), url("/fonts/Comico-Regular.woff") format("woff");
+		font-weight: 400; font-style: normal; font-display: swap;
+	}
+
+	.crate-scene { position: relative; height: 100svh; min-height: 560px; }
+	.crate-floor { position: absolute; inset: 0; overflow: hidden; background: #070707; user-select: none; -webkit-user-select: none; }
+	.crate-gl { position: absolute; inset: 0; }
+	.crate-gl canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; outline: none; }
+	.crate-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 75% 70% at 50% 58%, transparent 35%, rgba(7,7,7,.65) 75%, #070707 100%), linear-gradient(to bottom, #070707 0, transparent 18%, transparent 62%, #070707 100%); }
+
+	/* ---------- handskrivna tips ---------- */
+	.doodle {
+		position: absolute; z-index: 5500; pointer-events: none; color: var(--color-paper);
+		font-family: "Comico", var(--font-display); line-height: 1.05; letter-spacing: .01em;
+		text-shadow: 0 2px 12px rgba(0,0,0,.9);
+		opacity: 0; transition: opacity .6s, translate .6s cubic-bezier(.2,.8,.2,1); translate: 0 10px;
+	}
+	.doodle.is-on { opacity: 1; translate: 0 0; }
+	.doodle p { margin: 0; text-wrap: balance; }
+	.doodle svg { overflow: visible; }
+	.doodle path {
+		fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round;
+		stroke-dasharray: 400; stroke-dashoffset: 400; transition: stroke-dashoffset 1s .35s ease-out;
+	}
+	.doodle.is-on path { stroke-dashoffset: 0; }
+	.doodle--start { width: min(15rem, 60vw); font-size: clamp(1.5rem, 3vw, 2.2rem); rotate: -5deg; }
+	.doodle--start svg { width: 5.5rem; height: 4.2rem; display: block; margin: .3rem 0 0 55%; }
+	.doodle-stack {
+		position: absolute; left: 50%; top: clamp(5.5rem, 13vh, 8rem); translate: -50% 0; z-index: 5500; pointer-events: none;
+		width: max-content; max-width: 90vw; display: flex; flex-direction: column; align-items: center; gap: clamp(.6rem, 2vh, 1.4rem);
+	}
+	.doodle-stack .doodle { position: relative; }
+	.doodle--mess { text-align: center; font-size: clamp(1.9rem, 5vw, 3.6rem); rotate: -3deg; }
+	.doodle--explore {
+		width: min(26rem, 84vw); font-size: clamp(1.05rem, 2vw, 1.45rem); rotate: 2deg; display: flex; gap: .4rem; align-items: flex-end;
+	}
+	.doodle--explore svg { flex: 0 0 2.6rem; height: 3.2rem; rotate: 180deg; }
+	@media (prefers-reduced-motion: reduce) { .doodle path { transition: none; stroke-dashoffset: 0; } }
+
+	.crate-toast {
+		position: absolute; left: 50%; bottom: 6.5rem; translate: -50% 0; z-index: 6000; pointer-events: none;
+		background: var(--color-paper); color: var(--color-ink); padding: .6rem .9rem; opacity: 0; transition: opacity .25s;
+		white-space: nowrap;
+	}
+	.crate-toast.is-on { opacity: 1; }
+
+	.crate-bar {
+		position: absolute; left: 1rem; right: 1rem; bottom: 1rem; z-index: 6000; margin-inline: auto; max-width: 640px;
+		display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+		padding: .9rem 1rem; background: rgba(7,7,7,.85); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+		border: 1px solid color-mix(in srgb, var(--color-paper) 15%, transparent);
+	}
+	.crate-bar[hidden] { display: none; }
+</style>
+
+<script>
+	import { startCrate } from "../scripts/crate3d";
+	// typsnitten måste vara laddade innan omslagen ritas
+	const fonts = ["40px Comico", "40px Anton", "20px 'JetBrains Mono'"].map((f) => document.fonts.load(f).catch(() => {}));
+	Promise.all(fonts).finally(() => startCrate(document.querySelector<HTMLElement>("[data-crate-scene]")!));
+</script>
