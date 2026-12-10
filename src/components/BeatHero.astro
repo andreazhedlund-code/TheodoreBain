@@ -17,7 +17,7 @@ const meta = [b.bpm && `${b.bpm} BPM`, b.tonart].filter(Boolean).join(" · ");
 	<div class="text-center flex flex-col items-center gap-3">
 		<p class="label text-dim" data-reveal>{eyebrow}{meta && <> · {meta}</>}</p>
 		<h1 class="display text-[clamp(2.75rem,7vw,6.5rem)]" data-reveal style="--d:100ms">{b.titel}</h1>
-		<div class="flex gap-3 mt-2" data-reveal style="--d:200ms">
+		<div class="flex flex-wrap justify-center gap-3 mt-2" data-reveal style="--d:200ms">
 			{b.ljud && (
 				<button type="button" class="btn" data-play-toggle data-play-text>
 					▶ Play
@@ -26,6 +26,9 @@ const meta = [b.bpm && `${b.bpm} BPM`, b.tonart].filter(Boolean).join(" · ");
 			{b.kopLank && (
 				<a href={b.kopLank} class="btn btn--solid">Buy / lease <span class="arrow">→</span></a>
 			)}
+			{crate && (
+				<a href="/crate" class="btn">Dig through the crate <span class="arrow">→</span></a>
+			)}
 		</div>
 		{b.ljud && (
 			<div class="w-[min(80vw,520px)] flex items-center gap-4 label text-dim mt-3">
@@ -33,9 +36,6 @@ const meta = [b.bpm && `${b.bpm} BPM`, b.tonart].filter(Boolean).join(" · ");
 				<input type="range" min="0" max="1000" value="0" step="1" class="scrub flex-1" aria-label="Seek" data-scrub />
 				<span data-time-dur class="tabular-nums w-10">–:––</span>
 			</div>
-		)}
-		{crate && (
-			<a href="/crate" class="label text-dim hover:text-accent transition-colors mt-4" data-reveal style="--d:300ms">Dig through the crate <span class="arrow">→</span></a>
 		)}
 	</div>
 
