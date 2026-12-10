@@ -1,6 +1,6 @@
 ---
-// Vinyllådan: besökaren lyfter lådan och skakar den, skivorna ramlar ut på "golvet",
-// kan dras runt (fysik med Matter.js) och spelas genom att man trycker på dem.
+// Vinyllådan i 3D (Three.js + cannon-es): en orange plastback med skivor i omslag.
+// Själva 3D-koden ligger i src/scripts/crate3d.ts.
 import { getImage } from "astro:assets";
 import { getBeats } from "../lib/beats";
 
@@ -20,12 +20,11 @@ const records = await Promise.all(
 	beats.map(async (beat) => {
 		const b = beat.data;
 		const bild = b.vinyl ?? b.etikett;
-		const img = bild ? await getImage({ src: bild, width: 480, format: "webp" }) : null;
+		const img = bild ? await getImage({ src: bild, width: 768, format: "webp" }) : null;
 		return {
 			title: b.titel,
 			meta: [b.bpm && `${b.bpm} BPM`, b.tonart].filter(Boolean).join(" · "),
-			src: b.vinyl ? img?.src : undefined,
-			label: !b.vinyl ? img?.src : undefined,
+			src: img?.src,
 			audio: b.ljud,
 			href: `/beats/${beat.id}`,
 			soon: false,
@@ -33,12 +32,15 @@ const records = await Promise.all(
 	}),
 );
 for (let n = records.length + 1; records.length < MINST_ANTAL; n++) {
-	records.push({ title: `No. ${String(n).padStart(3, "0")}`, meta: "Coming soon", src: undefined, label: undefined, audio: undefined, href: "", soon: true });
+	records.push({ title: `No. ${String(n).padStart(3, "0")}`, meta: "Coming soon", src: undefined, audio: undefined, href: "", soon: true });
 }
 ---
 
 <section class="crate-scene" data-crate-scene data-records={JSON.stringify(records)}>
-	<div class="crate-floor" data-floor>
+	<div class="crate-floor">
+		<div class="crate-gl" data-gl></div>
+		<div class="crate-vignette"></div>
+
 		<!-- tips 1: pekar på lådan -->
 		<div class="doodle doodle--start" data-tip="start">
 			<p>{TIPS.start}</p>
@@ -46,24 +48,13 @@ for (let n = records.length + 1; records.length < MINST_ANTAL; n++) {
 		</div>
 		<!-- tips 2 och 3: när allt ligger på golvet -->
 		<div class="doodle-stack">
-		<div class="doodle doodle--mess" data-tip="mess">
-			<p>{TIPS.stokigt}</p>
-			<svg viewBox="0 0 300 24" aria-hidden="true" preserveAspectRatio="none"><path d="M4 14 C 40 4, 70 22, 110 12 S 190 4, 230 14 S 280 18, 296 8" /></svg>
-		</div>
-		<div class="doodle doodle--explore" data-tip="explore">
-			<svg viewBox="0 0 90 110" aria-hidden="true"><path d="M70 104 C 20 96, 6 60, 30 10" /><path d="M14 24 L 30 8 L 42 28" /></svg>
-			<p>{TIPS.utforska}</p>
-		</div>
-		</div>
-
-		<div class="crate" data-crate role="button" tabindex="0" aria-label="Vinyl crate – lift it and shake it">
-			<div class="crate__shadow" data-crate-shadow></div>
-			<div class="crate__box" data-crate-box>
-				<div class="crate__walls">
-					<div class="crate__inside" data-crate-inside></div>
-				</div>
-				<span class="crate__handle crate__handle--l"></span>
-				<span class="crate__handle crate__handle--r"></span>
+			<div class="doodle doodle--mess" data-tip="mess">
+				<p>{TIPS.stokigt}</p>
+				<svg viewBox="0 0 300 24" aria-hidden="true" preserveAspectRatio="none"><path d="M4 14 C 40 4, 70 22, 110 12 S 190 4, 230 14 S 280 18, 296 8" /></svg>
+			</div>
+			<div class="doodle doodle--explore" data-tip="explore">
+				<svg viewBox="0 0 90 110" aria-hidden="true"><path d="M70 104 C 20 96, 6 60, 30 10" /><path d="M14 24 L 30 8 L 42 28" /></svg>
+				<p>{TIPS.utforska}</p>
 			</div>
 		</div>
 
@@ -90,11 +81,10 @@ for (let n = records.length + 1; records.length < MINST_ANTAL; n++) {
 	}
 
 	.crate-scene { position: relative; height: 100svh; min-height: 560px; }
-	.crate-floor {
-		position: absolute; inset: 0; overflow: hidden; touch-action: pan-y;
-		background: radial-gradient(ellipse at 50% 45%, #1c1b1a 0%, #0e0e0d 55%, #070707 100%);
-		user-select: none; -webkit-user-select: none;
-	}
+	.crate-floor { position: absolute; inset: 0; overflow: hidden; background: #070707; user-select: none; -webkit-user-select: none; }
+	.crate-gl { position: absolute; inset: 0; }
+	.crate-gl canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; outline: none; }
+	.crate-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 55%, transparent 55%, rgba(7,7,7,.75) 100%); }
 
 	/* ---------- handskrivna tips ---------- */
 	.doodle {
@@ -127,69 +117,6 @@ for (let n = records.length + 1; records.length < MINST_ANTAL; n++) {
 	.doodle--explore svg { flex: 0 0 2.6rem; height: 3.2rem; rotate: 180deg; }
 	@media (prefers-reduced-motion: reduce) { .doodle path { transition: none; stroke-dashoffset: 0; } }
 
-	/* ---------- skivorna ---------- */
-	.rec { position: absolute; left: 0; top: 0; touch-action: none; cursor: grab; will-change: transform; }
-	.rec.is-held { cursor: grabbing; }
-	.rec__shadow { position: absolute; inset: 3%; border-radius: 50%; background: #000; opacity: .75; filter: blur(10px); }
-	.rec__body { position: absolute; inset: 0; border-radius: 50%; }
-	.rec__spin { position: absolute; inset: 0; border-radius: 50%; }
-	.rec__spin img { width: 100%; height: 100%; display: block; pointer-events: none; -webkit-user-drag: none; }
-	.rec__spin.is-ph {
-		background:
-			repeating-radial-gradient(circle at 50% 50%, rgba(255,255,255,.035) 0 1px, transparent 1px 3px),
-			radial-gradient(circle at 50% 50%, transparent 0 33%, rgba(255,255,255,.06) 33.5%, transparent 36%, transparent 96%, rgba(255,255,255,.18) 98.5%, rgba(0,0,0,.6) 100%),
-			radial-gradient(circle at 40% 35%, #2a2a2a, #111 60%, #0a0a0a);
-		box-shadow: inset 0 0 0 1px rgba(255,255,255,.1);
-	}
-	.rec__ph {
-		position: absolute; inset: 33%; border-radius: 50%; background: #d9d6cf; color: #555; display: grid; place-content: center;
-		text-align: center; font-family: var(--font-mono); text-transform: uppercase;
-		font-size: clamp(7px, calc(var(--d) * .055), 11px); letter-spacing: .12em; line-height: 1.5;
-	}
-	.rec__ph b { color: #111; font-weight: 400; display: block; }
-	.rec.is-playing .rec__body { box-shadow: 0 0 0 3px var(--color-accent), 0 0 40px rgba(211,58,44,.45); }
-
-	/* ---------- lådan (trälåda sedd uppifrån) ---------- */
-	.crate { position: absolute; left: 0; top: 0; z-index: 5000; touch-action: none; cursor: grab; outline: none; will-change: transform; }
-	.crate.is-held { cursor: grabbing; }
-	.crate__shadow { position: absolute; inset: 4% 1% -3%; background: #000; filter: blur(18px); opacity: .85; border-radius: 6px; }
-	.crate__box {
-		position: absolute; inset: 0; border-radius: 3px; padding: calc(var(--cw) * .035);
-		/* kanten högst upp på väggarna: ljust trä med ådring */
-		background:
-			repeating-linear-gradient(90deg, rgba(60,35,15,.0) 0 7px, rgba(60,35,15,.18) 7px 8px, rgba(255,230,190,.06) 8px 15px),
-			repeating-linear-gradient(0deg, rgba(80,50,20,.12) 0 2px, transparent 2px 5px),
-			linear-gradient(135deg, #b88f5e, #9c7446 45%, #8a6339);
-		box-shadow: 0 0 0 1px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,240,210,.35), inset 0 -2px 0 rgba(0,0,0,.35);
-	}
-	.crate__walls {
-		position: relative; width: 100%; height: 100%;
-		/* insidan av väggarna: bakre väggen syns mest, ljuset kommer uppifrån */
-		border-style: solid; border-width: calc(var(--cw) * .07) calc(var(--cw) * .04) calc(var(--cw) * .018);
-		border-color: #7c5a35 #5f4327 #3b2817 #6a4b2c;
-		background: #120d08;
-		box-shadow: inset 0 10px 18px rgba(0,0,0,.65);
-	}
-	.crate__walls::before { /* ådring över väggarna */
-		content: ""; position: absolute; inset: calc(var(--cw) * -.07) calc(var(--cw) * -.04) calc(var(--cw) * -.018);
-		background: repeating-linear-gradient(90deg, transparent 0 9px, rgba(0,0,0,.12) 9px 10px, transparent 10px 23px, rgba(255,220,170,.06) 23px 24px);
-		pointer-events: none; mix-blend-mode: multiply;
-	}
-	.crate__inside { position: absolute; inset: 0; overflow: hidden; }
-	.crate__sleeve {
-		position: absolute; left: 1.5%; right: 1.5%; border-radius: 1px;
-		box-shadow: 0 3px 4px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.18);
-		transition: opacity .2s, transform .25s;
-	}
-	.crate__sleeve.is-gone { opacity: 0; transform: translateY(-40%) scaleY(.4); }
-	.crate__handle {
-		position: absolute; top: 50%; width: calc(var(--cw) * .022); height: 30%; translate: 0 -50%;
-		background: #0b0805; border-radius: 99px; box-shadow: inset 0 1px 2px rgba(0,0,0,.9), 0 1px 0 rgba(255,235,200,.25);
-	}
-	.crate__handle--l { left: calc(var(--cw) * .008); }
-	.crate__handle--r { right: calc(var(--cw) * .008); }
-	.crate:focus-visible .crate__box { outline: 1px solid var(--color-accent); outline-offset: 6px; }
-
 	.crate-toast {
 		position: absolute; left: 50%; bottom: 6.5rem; translate: -50% 0; z-index: 6000; pointer-events: none;
 		background: var(--color-paper); color: var(--color-ink); padding: .6rem .9rem; opacity: 0; transition: opacity .25s;
@@ -207,376 +134,8 @@ for (let n = records.length + 1; records.length < MINST_ANTAL; n++) {
 </style>
 
 <script>
-	import Matter from "matter-js";
-	const { Engine, Bodies, Body, Composite, Constraint, Query } = Matter;
-
-	type Rec = { title: string; meta: string; src?: string; label?: string; audio?: string; href: string; soon: boolean };
-	type Item = Rec & { el: HTMLElement; bodyEl: HTMLElement; spinEl: HTMLElement; shadowEl: HTMLElement; sleeve: HTMLElement; body: Matter.Body | null; air: number; spin: number; lift: number };
-	type V = { x: number; y: number };
-
-	const scene = document.querySelector<HTMLElement>("[data-crate-scene]")!;
-	const floor = scene.querySelector<HTMLElement>("[data-floor]")!;
-	const crateEl = scene.querySelector<HTMLElement>("[data-crate]")!;
-	const crateShadow = scene.querySelector<HTMLElement>("[data-crate-shadow]")!;
-	const inside = scene.querySelector<HTMLElement>("[data-crate-inside]")!;
-	const tips = {
-		start: scene.querySelector<HTMLElement>('[data-tip="start"]')!,
-		mess: scene.querySelector<HTMLElement>('[data-tip="mess"]')!,
-		explore: scene.querySelector<HTMLElement>('[data-tip="explore"]')!,
-	};
-	const toast = scene.querySelector<HTMLElement>("[data-toast]")!;
-	const bar = scene.querySelector<HTMLElement>("[data-bar]")!;
-	const barTitle = scene.querySelector<HTMLElement>("[data-bar-title]")!;
-	const barMeta = scene.querySelector<HTMLElement>("[data-bar-meta]")!;
-	const barToggle = scene.querySelector<HTMLButtonElement>("[data-bar-toggle]")!;
-	const barLink = scene.querySelector<HTMLAnchorElement>("[data-bar-link]")!;
-	const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-	// ---------- mått ----------
-	let W = 0, H = 0, TOP = 0, D = 0, CW = 0, CH = 0;
-	const data: Rec[] = JSON.parse(scene.dataset.records!);
-	function measure() {
-		const r = floor.getBoundingClientRect();
-		W = r.width; H = r.height; TOP = Math.min(84, H * 0.1);
-		// skivstorlek: så att alla får plats på golvet med luft emellan
-		D = Math.round(Math.min(190, Math.max(92, Math.sqrt((W * (H - TOP)) * 0.22 / (data.length * 0.785)))));
-		CW = Math.round(Math.max(200, D * 1.5));
-		CH = Math.round(CW * 0.72);
-		crateEl.style.width = CW + "px"; crateEl.style.height = CH + "px";
-		crateEl.style.setProperty("--cw", CW + "px");
-		floor.style.setProperty("--d", D + "px");
-	}
-	measure();
-
-	// ---------- fysik ----------
-	const engine = Engine.create({ gravity: { x: 0, y: 0, scale: 0 }, positionIterations: 8, velocityIterations: 6 });
-	let walls: Matter.Body[] = [];
-	function buildWalls() {
-		Composite.remove(engine.world, walls);
-		const T = 400;
-		const o = { isStatic: true, restitution: 0.6, friction: 0.05 };
-		walls = [
-			Bodies.rectangle(W / 2, TOP - T / 2, W + T * 2, T, o),
-			Bodies.rectangle(W / 2, H + T / 2, W + T * 2, T, o),
-			Bodies.rectangle(-T / 2, H / 2, T, H + T * 2, o),
-			Bodies.rectangle(W + T / 2, H / 2, T, H + T * 2, o),
-		];
-		Composite.add(engine.world, walls);
-	}
-	buildWalls();
-
-	// ---------- skivorna (och deras fodral i lådan) ----------
-	const SLEEVES = ["#1a1a1a", "#c9b48f", "#e9e5dc", "#2b2b2b", "#a88c62", "#111", "#d8d2c4", "#3a3a3a", "#b9a27a", "#1f1f1f", "#e2ddd0", "#8e7552"];
-	let zTop = 10;
-	const items: Item[] = data.map((rec, i) => {
-		const el = document.createElement("div");
-		el.className = "rec";
-		el.hidden = true;
-		el.innerHTML = `<div class="rec__shadow"></div><div class="rec__body"><div class="rec__spin"></div></div>`;
-		const spinEl = el.querySelector<HTMLElement>(".rec__spin")!;
-		if (rec.src) {
-			const img = new Image();
-			img.src = rec.src; img.alt = `${rec.title} – vinyl`; img.draggable = false; img.decoding = "async";
-			spinEl.append(img);
-		} else {
-			spinEl.className = rec.label ? "rec__spin vinyl__disc" : "rec__spin is-ph";
-			const lab = document.createElement("div");
-			if (rec.label) {
-				lab.className = "vinyl__label";
-				lab.innerHTML = `<img src="${rec.label}" alt="" draggable="false">`;
-			} else {
-				lab.className = "rec__ph";
-				lab.innerHTML = `<b>${rec.title}</b>${rec.soon ? "Soon" : ""}`;
-			}
-			spinEl.append(lab);
-			const hole = document.createElement("div");
-			hole.className = "vinyl__hole";
-			spinEl.append(hole);
-		}
-		floor.insertBefore(el, crateEl);
-
-		// fodralets överkant, sett ovanifrån i lådan
-		const sleeve = document.createElement("div");
-		sleeve.className = "crate__sleeve";
-		const c = SLEEVES[i % SLEEVES.length];
-		sleeve.style.background = rec.src ? "linear-gradient(#f2f0ea, #cfcac0)" : `linear-gradient(${c}, color-mix(in srgb, ${c} 70%, #000))`;
-		inside.append(sleeve);
-		return { ...rec, el, spinEl, sleeve, bodyEl: el.querySelector<HTMLElement>(".rec__body")!, shadowEl: el.querySelector<HTMLElement>(".rec__shadow")!, body: null, air: 0, spin: Math.random() * 360, lift: 0 };
-	});
-	// riktiga beats ramlar ut först
-	const queue = [...items].sort((a, b) => Number(a.soon) - Number(b.soon));
-	function layoutSleeves() {
-		const n = items.length;
-		items.forEach((it, i) => {
-			const top = 6 + (i / n) * 84; // procent
-			it.sleeve.style.top = `${top + Math.sin(i * 7.3) * 1.2}%`;
-			it.sleeve.style.height = `${Math.max(3, 84 / n - 2.5)}%`;
-			it.sleeve.style.left = `${1.5 + Math.abs(Math.sin(i * 3.1)) * 2}%`;
-			it.sleeve.style.right = `${1.5 + Math.abs(Math.cos(i * 2.3)) * 2}%`;
-		});
-	}
-	layoutSleeves();
-	function sizeItems() { for (const it of items) { it.el.style.width = it.el.style.height = D + "px"; } }
-	sizeItems();
-
-	// ---------- lådan ----------
-	const crate = { x: W / 2, y: TOP + (H - TOP) * 0.58, lift: 0, tiltX: 0, tiltY: 0, kick: 0, kickDir: { x: 0, y: 1 } as V };
-	const crateTarget = { x: crate.x, y: crate.y };
-	// lådan är ett hinder på golvet: skivorna knuffas undan när man flyttar den
-	let crateBody = Bodies.rectangle(crate.x, crate.y, CW, CH, { isStatic: true, restitution: 0.3, friction: 0.1 });
-	Composite.add(engine.world, crateBody);
-	function rebuildCrateBody() {
-		Composite.remove(engine.world, crateBody);
-		crateBody = Bodies.rectangle(crate.x, crate.y, CW, CH, { isStatic: true, restitution: 0.3, friction: 0.1 });
-		Composite.add(engine.world, crateBody);
-	}
-	function placeStartTip() {
-		// tips 1 står snett ovanför lådan, pilen pekar ner på den
-		const r = tips.start.getBoundingClientRect();
-		const x = Math.max(12, Math.min(W - r.width - 12, crate.x - CW / 2 - r.width * 0.55));
-		const y = Math.max(TOP + 8, crate.y - CH / 2 - r.height - 4);
-		tips.start.style.left = x + "px";
-		tips.start.style.top = y + "px";
-	}
-
-	// ---------- ljud ----------
-	const audio = new Audio();
-	audio.preload = "none";
-	let playing: Item | null = null;
-	function syncPlaying() {
-		for (const it of items) it.el.classList.toggle("is-playing", it === playing && !audio.paused);
-		barToggle.textContent = audio.paused ? "▶" : "❚❚";
-		barToggle.setAttribute("aria-label", audio.paused ? "Play" : "Pause");
-	}
-	function toggle(it: Item) {
-		if (it.soon || !it.audio) { flash(`${it.title} · coming soon`); return; }
-		if (playing === it) { audio.paused ? audio.play() : audio.pause(); return; }
-		playing = it;
-		audio.src = it.audio;
-		audio.play().catch(() => {});
-		barTitle.textContent = it.title;
-		barMeta.textContent = it.meta;
-		barLink.href = it.href;
-		bar.hidden = false;
-		syncPlaying();
-	}
-	audio.addEventListener("play", syncPlaying);
-	audio.addEventListener("pause", syncPlaying);
-	audio.addEventListener("ended", syncPlaying);
-	barToggle.addEventListener("click", () => playing && toggle(playing));
-
-	let toastTimer = 0;
-	function flash(msg: string) {
-		toast.textContent = msg;
-		toast.classList.add("is-on");
-		clearTimeout(toastTimer);
-		toastTimer = window.setTimeout(() => toast.classList.remove("is-on"), 1600);
-	}
-
-	// ---------- skivor ramlar ur lådan ----------
-	let emptyAt = 0;
-	function eject(count: number, dir: V, power: number) {
-		if (!queue.length) return;
-		const len = Math.hypot(dir.x, dir.y) || 1;
-		const u = { x: dir.x / len, y: dir.y / len };
-		const p = { x: -u.y, y: u.x }; // vinkelrätt
-		crate.kick = 1; crate.kickDir = u;
-		tips.start.classList.remove("is-on");
-		for (let n = 0; n < count && queue.length; n++) {
-			const it = queue.shift()!;
-			it.sleeve.classList.add("is-gone");
-			// startar precis utanför lådans kant åt det hållet man skakar
-			const reach = Math.abs(u.x) * CW / 2 + Math.abs(u.y) * CH / 2 + D / 2 + 6;
-			const side = (Math.random() - 0.5) * (Math.abs(u.x) * CH + Math.abs(u.y) * CW) * 0.6;
-			const x = Math.min(W - D / 2, Math.max(D / 2, crate.x + u.x * reach + p.x * side));
-			const y = Math.min(H - D / 2, Math.max(TOP + D / 2, crate.y + u.y * reach + p.y * side));
-			const body = Bodies.circle(x, y, D / 2, { frictionAir: 0.045, restitution: 0.45, friction: 0.08, density: 0.002 });
-			const speed = (Math.min(W, H) / 60) * (0.6 + Math.random() * 0.6) * Math.min(1.8, 0.7 + power);
-			const spread = (Math.random() - 0.5) * 1.1;
-			Body.setVelocity(body, { x: (u.x + p.x * spread) * speed, y: (u.y + p.y * spread) * speed });
-			Body.setAngle(body, Math.random() * Math.PI * 2);
-			Body.setAngularVelocity(body, (Math.random() - 0.5) * 0.35);
-			Composite.add(engine.world, body);
-			it.body = body;
-			it.air = 1;
-			it.el.hidden = false;
-			it.el.style.zIndex = String(++zTop);
-		}
-		if (!queue.length && !emptyAt) emptyAt = performance.now();
-	}
-
-	// ---------- pekare ----------
-	const pt = (e: PointerEvent) => { const r = floor.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
-	let held: { it: Item; c: Matter.Constraint; t: number; x: number; y: number; moved: boolean } | null = null;
-	let crateHold: { id: number; ox: number; oy: number; t: number; sx: number; sy: number; v: V; lx: number; ly: number; lt: number; moved: boolean; peak: V; lastEject: number } | null = null;
-
-	crateEl.addEventListener("pointerdown", (e) => {
-		e.preventDefault();
-		crateEl.setPointerCapture(e.pointerId);
-		const p = pt(e), now = performance.now();
-		crateHold = { id: e.pointerId, ox: p.x - crate.x, oy: p.y - crate.y, t: now, sx: p.x, sy: p.y, v: { x: 0, y: 0 }, lx: p.x, ly: p.y, lt: now, moved: false, peak: { x: 0, y: 0 }, lastEject: 0 };
-		crateEl.classList.add("is-held");
-	});
-	crateEl.addEventListener("pointermove", (e) => {
-		if (!crateHold || e.pointerId !== crateHold.id) return;
-		const p = pt(e), now = performance.now();
-		const dt = Math.max(1, now - crateHold.lt);
-		const k = 0.5;
-		crateHold.v.x += ((p.x - crateHold.lx) / dt - crateHold.v.x) * k;
-		crateHold.v.y += ((p.y - crateHold.ly) / dt - crateHold.v.y) * k;
-		crateHold.lx = p.x; crateHold.ly = p.y; crateHold.lt = now;
-		if (Math.hypot(p.x - crateHold.sx, p.y - crateHold.sy) > 6) crateHold.moved = true;
-		crateTarget.x = Math.min(W - CW / 2, Math.max(CW / 2, p.x - crateHold.ox));
-		crateTarget.y = Math.min(H - CH / 2, Math.max(TOP + CH / 2, p.y - crateHold.oy));
-		shakeCheck(now);
-	});
-	// En skakning = lådan rör sig snabbt och tvärstannar eller vänder. Skivorna fortsätter åt det hållet den rörde sig.
-	function shakeCheck(now: number) {
-		const h = crateHold!;
-		const speed = Math.hypot(h.v.x, h.v.y);
-		const peak = Math.hypot(h.peak.x, h.peak.y);
-		if (speed > peak) { h.peak = { ...h.v }; return; }
-		const reversed = speed > 0.05 && (h.v.x * h.peak.x + h.v.y * h.peak.y) / (peak * speed) < -0.2;
-		if (peak > 0.9 && (speed < peak * 0.35 || reversed) && now - h.lastEject > 140) {
-			eject(Math.min(4, Math.max(1, Math.round(peak * 1.2))), h.peak, peak);
-			h.lastEject = now;
-			h.peak = { x: 0, y: 0 };
-		}
-	}
-	const releaseCrate = (e: PointerEvent) => {
-		if (!crateHold || e.pointerId !== crateHold.id) return;
-		const h = crateHold;
-		const now = performance.now();
-		if (now - h.lt > 60) h.v = { x: 0, y: 0 };
-		shakeCheck(now);
-		crateHold = null;
-		crateEl.classList.remove("is-held");
-		// bara ett tryck (ingen rörelse): lådan hoppar till och tappar ett par skivor
-		if (!h.moved && now - h.t < 350) eject(2, { x: (Math.random() - 0.5) * 0.8, y: 1 }, 0.6);
-	};
-	crateEl.addEventListener("pointerup", releaseCrate);
-	crateEl.addEventListener("pointercancel", releaseCrate);
-	crateEl.addEventListener("keydown", (e) => {
-		if (e.key !== "Enter" && e.key !== " ") return;
-		e.preventDefault();
-		eject(3, { x: (Math.random() - 0.5) * 0.8, y: 1 }, 1);
-	});
-
-	floor.addEventListener("pointerdown", (e) => {
-		if (crateEl.contains(e.target as Node) || bar.contains(e.target as Node)) return;
-		const p = pt(e);
-		const hits = items.filter((it) => it.body && Query.point([it.body], p).length);
-		if (!hits.length) return;
-		const it = hits.reduce((a, b) => (Number(a.el.style.zIndex) > Number(b.el.style.zIndex) ? a : b));
-		e.preventDefault();
-		floor.setPointerCapture(e.pointerId);
-		const body = it.body!;
-		const c = Constraint.create({ pointA: { ...p }, bodyB: body, pointB: { x: p.x - body.position.x, y: p.y - body.position.y }, stiffness: 0.2, damping: 0.08, length: 0 });
-		Composite.add(engine.world, c);
-		held = { it, c, t: performance.now(), x: p.x, y: p.y, moved: false };
-		it.el.style.zIndex = String(++zTop);
-		it.el.classList.add("is-held");
-	});
-	floor.addEventListener("pointermove", (e) => {
-		if (!held) return;
-		const p = pt(e);
-		held.c.pointA = { x: Math.min(W, Math.max(0, p.x)), y: Math.min(H, Math.max(TOP, p.y)) };
-		if (Math.hypot(p.x - held.x, p.y - held.y) > 8) held.moved = true;
-	});
-	const releaseRec = () => {
-		if (!held) return;
-		const h = held;
-		held = null;
-		Composite.remove(engine.world, h.c);
-		h.it.el.classList.remove("is-held");
-		if (!h.moved && performance.now() - h.t < 350) toggle(h.it);
-	};
-	floor.addEventListener("pointerup", releaseRec);
-	floor.addEventListener("pointercancel", releaseRec);
-
-	addEventListener("resize", () => {
-		measure(); sizeItems(); buildWalls();
-		crateTarget.x = crate.x = Math.min(W - CW / 2, Math.max(CW / 2, crate.x));
-		crateTarget.y = crate.y = Math.min(H - CH / 2, Math.max(TOP + CH / 2, crate.y));
-		rebuildCrateBody();
-		for (const it of items) {
-			if (!it.body) continue;
-			const f = D / 2 / (it.body.circleRadius ?? D / 2);
-			Body.scale(it.body, f, f);
-			Body.setPosition(it.body, { x: Math.min(W - D / 2, Math.max(D / 2, it.body.position.x)), y: Math.min(H - D / 2, Math.max(TOP + D / 2, it.body.position.y)) });
-		}
-		if (tips.start.classList.contains("is-on")) placeStartTip();
-	});
-
-	// visa första tipset när typsnittet har laddat
-	document.fonts.ready.then(() => { placeStartTip(); tips.start.classList.add("is-on"); });
-
-	// ---------- loopen ----------
-	let last = performance.now();
-	let acc = 0;
-	const STEP = 1000 / 60;
-	let messShown = false;
-	function frame(now: number) {
-		const dtMs = Math.min(50, now - last);
-		const dt = dtMs / 1000;
-		last = now;
-
-		// håller man kvar men står still räknas det som ett stopp (skakningen tar slut)
-		if (crateHold && now - crateHold.lt > 45) { crateHold.v = { x: 0, y: 0 }; shakeCheck(now); }
-
-		// lådan följer fingret; fysik-kroppen följer med och knuffar skivor
-		crate.x = crateTarget.x; crate.y = crateTarget.y;
-		Body.setPosition(crateBody, { x: crate.x, y: crate.y });
-
-		// fysiken i fasta steg (lika på 60 Hz och 120 Hz-skärmar)
-		acc += dtMs;
-		while (acc >= STEP) { Engine.update(engine, STEP); acc -= STEP; }
-
-		// --- lådan ---
-		const k = 1 - Math.pow(0.0005, dt);
-		crate.lift += ((crateHold ? 1 : 0) - crate.lift) * k;
-		const v = crateHold ? crateHold.v : { x: 0, y: 0 };
-		crate.tiltX += (Math.max(-1, Math.min(1, v.x * 0.5)) - crate.tiltX) * k;
-		crate.tiltY += (Math.max(-1, Math.min(1, v.y * 0.5)) - crate.tiltY) * k;
-		crate.kick = Math.max(0, crate.kick - dt * 4);
-
-		// lutar efter rörelsen, och tippar till åt det håll skivorna åker ut
-		const kick = reduce ? 0 : Math.sin(crate.kick * Math.PI) * 22;
-		const tx = reduce ? 0 : crate.tiltX * 16 + crate.kickDir.x * kick;
-		const ty = reduce ? 0 : crate.tiltY * 16 + crate.kickDir.y * kick;
-		const ang = Math.hypot(tx, ty);
-		const s = 1 + crate.lift * 0.1;
-		crateEl.style.transform =
-			`translate3d(${crate.x - CW / 2}px, ${crate.y - CH / 2}px, 0) perspective(900px) ` +
-			(ang > 0.01 ? `rotate3d(${-ty / ang}, ${tx / ang}, 0, ${ang}deg) ` : "") +
-			`scale(${s})`;
-		crateShadow.style.transform = `translate(${crate.lift * 14}px, ${crate.lift * 30}px) scale(${1 + crate.lift * 0.05})`;
-		crateShadow.style.opacity = String(0.85 - crate.lift * 0.25);
-
-		// --- tipsen ---
-		if (emptyAt && !messShown && now - emptyAt > 1200) {
-			messShown = true;
-			tips.mess.classList.add("is-on");
-			setTimeout(() => tips.explore.classList.add("is-on"), 1800);
-		}
-
-		// --- skivorna ---
-		for (const it of items) {
-			if (!it.body) continue;
-			it.air = Math.max(0, it.air - dt * 2.4);
-			const isHeldRec = held?.it === it;
-			it.lift += ((isHeldRec ? 1 : 0) - it.lift) * k;
-			const h = it.air * it.air + it.lift * 0.5; // höjd över golvet
-			const { x, y } = it.body.position;
-			if (playing === it && !audio.paused && !reduce) it.spin = (it.spin + 45 * dt) % 360;
-			it.el.style.transform = `translate3d(${x - D / 2}px, ${y - D / 2}px, 0)`;
-			it.bodyEl.style.transform = `rotate(${it.body.angle}rad) scale(${1 + h * 0.22})`;
-			it.spinEl.style.transform = `rotate(${it.spin}deg)`;
-			it.shadowEl.style.transform = `translate(${4 + h * 18}px, ${6 + h * 30}px) scale(${1 + h * 0.1})`;
-			it.shadowEl.style.opacity = String(0.75 - h * 0.3);
-		}
-
-		requestAnimationFrame(frame);
-	}
-	requestAnimationFrame(frame);
+	import { startCrate } from "../scripts/crate3d";
+	// typsnitten måste vara laddade innan omslagen ritas
+	const fonts = ["40px Comico", "40px Anton", "20px 'JetBrains Mono'"].map((f) => document.fonts.load(f).catch(() => {}));
+	Promise.all(fonts).finally(() => startCrate(document.querySelector<HTMLElement>("[data-crate-scene]")!));
 </script>
