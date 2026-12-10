@@ -181,7 +181,7 @@ body::after {
 	clip-path: inset(calc((1 - var(--p)) * 22%) calc((1 - var(--p)) * 30%) round calc((1 - var(--p)) * 1.5rem));
 }
 .studio__video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
-	transform: scale(calc(1.25 - var(--p) * .25)); filter: grayscale(1) contrast(1.05); }
+	transform: scale(calc(1.25 - var(--p) * .25)); }
 .studio__shade { position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,.75), rgba(0,0,0,0) 55%); opacity: var(--p); }
 .studio__ph { position: absolute; top: 6.5rem; right: 2.5rem; color: rgba(255,255,255,.45); white-space: nowrap; }
 .studio__text { position: absolute; inset: auto 0 0 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 2rem; }

@@ -7,7 +7,9 @@ import { studio } from "../data/sajt";
 <section class="studio" data-studio>
 	<div class="studio__stick">
 		<div class="studio__frame" data-studio-frame>
-			<video class="studio__video" src={studio.video} poster={studio.bild} muted loop playsinline preload="metadata" data-studio-video></video>
+			<video class="studio__video" muted loop playsinline preload="none" data-studio-video
+				data-desktop={studio.video} data-desktop-bild={studio.bild}
+				data-mobil={studio.videoMobil} data-mobil-bild={studio.bildMobil}></video>
 			<div class="studio__shade"></div>
 			{studio.platshallare && <p class="label studio__ph">Placeholder · studio video coming soon</p>}
 		</div>
@@ -29,6 +31,12 @@ import { studio } from "../data/sajt";
 	const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 	document.querySelectorAll<HTMLElement>("[data-studio]").forEach((sec) => {
 		const video = sec.querySelector<HTMLVideoElement>("[data-studio-video]")!;
+		// Stående video på mobil (smal skärm), liggande på dator
+		const stående = matchMedia("(max-aspect-ratio: 4/5)").matches;
+		const d = video.dataset;
+		video.poster = (stående ? d.mobilBild : d.desktopBild) || "";
+		video.src = (stående ? d.mobil : d.desktop) || "";
+		video.preload = "metadata";
 		// Spela bara när videon syns (sparar batteri och data)
 		new IntersectionObserver(([e]) => {
 			if (e.isIntersecting) video.play().catch(() => {});

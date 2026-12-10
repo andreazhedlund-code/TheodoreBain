@@ -72,9 +72,11 @@ export const fragor = [
 // Tips: 20–30 sek, ingen ljud, 1920x1080, MP4 (H.264), helst under 15 MB.
 // Sätt platshallare till false när den riktiga videon ligger där.
 export const studio = {
-	video: "/video/studio.mp4",
+	video: "/video/studio.mp4", // liggande, för dator (vidvinkeln, beskuren så dörren inte syns)
 	bild: "/video/studio.jpg", // stillbild som visas innan videon laddat
-	platshallare: true,
+	videoMobil: "/video/studio-mobil.mp4", // stående, för mobil
+	bildMobil: "/video/studio-mobil.jpg",
+	platshallare: false,
 	rubrik: ["Made after", "midnight."],
 	text: "Every beat starts in the same room. Dark, loud, no shortcuts.",
 	knapp: { titel: "Book a session", lank: "/contact" },
