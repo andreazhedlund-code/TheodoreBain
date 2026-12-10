@@ -6,12 +6,11 @@ const { nr = "02" } = Astro.props;
 const boka = (t: string) => `/contact?service=${encodeURIComponent(t)}#form`;
 ---
 
-<section class="py-16 md:py-24" id="services">
+<section class="py-24 md:py-40" id="services">
 	<SectionHead nr={nr} titel="Services" under="Custom beats · Mixing · Mastering" />
-	<div class="px-5 md:px-10 mt-10 grid md:grid-cols-3 border-t border-paper/20">
+	<div class="px-5 md:px-10 mt-14 grid md:grid-cols-3 border-t border-paper/20">
 		{tjanster.map((t, i) => (
 			<article class="group flex flex-col gap-6 p-6 md:p-8 border-b md:border-b-0 md:border-r last:border-r-0 border-paper/20 hover:bg-paper hover:text-ink transition-colors duration-300" data-reveal style={`--d:${i * 120}ms`}>
-				<span class="label opacity-60">0{i + 1}</span>
 				<h3 class="display h-lg">{t.titel}</h3>
 				<p class="opacity-80 max-w-sm">{t.text}</p>
 				<p class="label mt-auto pt-6">{t.pris}</p>

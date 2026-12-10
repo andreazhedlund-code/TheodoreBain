@@ -1,0 +1,53 @@
+---
+// Studiovideon: börjar som en liten ruta och växer till helskärm när man skrollar.
+// Rubriken nere till vänster, liten text nere till höger (som referenssidan).
+import { studio } from "../data/sajt";
+---
+
+<section class="studio" data-studio>
+	<div class="studio__stick">
+		<div class="studio__frame" data-studio-frame>
+			<video class="studio__video" src={studio.video} poster={studio.bild} muted loop playsinline preload="metadata" data-studio-video></video>
+			<div class="studio__shade"></div>
+			{studio.platshallare && <p class="label studio__ph">Placeholder · studio video coming soon</p>}
+		</div>
+
+		<div class="studio__text px-5 md:px-10 pb-8 md:pb-12" data-studio-text>
+			<div class="max-w-[42rem] flex flex-col items-start gap-6">
+				<h2 class="display display--comico h-xl studio__lines">
+					{studio.rubrik.map((rad, i) => <span class="studio__line" style={`--i:${i}`}><span>{rad}</span></span>)}
+				</h2>
+				<p class="text-paper/80 max-w-md text-lg studio__fade">{studio.text}</p>
+				<a href={studio.knapp.lank} class="btn studio__fade">{studio.knapp.titel} <span class="arrow">→</span></a>
+			</div>
+			<p class="label text-dim hidden md:flex items-center gap-3 studio__fade">Scroll <span class="studio__arrow">↓</span></p>
+		</div>
+	</div>
+</section>
+
+<script>
+	const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+	document.querySelectorAll<HTMLElement>("[data-studio]").forEach((sec) => {
+		const video = sec.querySelector<HTMLVideoElement>("[data-studio-video]")!;
+		// Spela bara när videon syns (sparar batteri och data)
+		new IntersectionObserver(([e]) => {
+			if (e.isIntersecting) video.play().catch(() => {});
+			else video.pause();
+		}, { threshold: 0.15 }).observe(sec);
+
+		if (reduce) { sec.style.setProperty("--p", "1"); sec.classList.add("is-open"); return; }
+		let ticking = false;
+		const update = () => {
+			const r = sec.getBoundingClientRect();
+			const total = r.height - innerHeight;
+			// 0 när sektionen når toppen → 1 när den har skrollats en skärmhöjd
+			const p = Math.min(1, Math.max(0, (-r.top + innerHeight * 0.35) / (total * 0.75)));
+			sec.style.setProperty("--p", p.toFixed(4));
+			sec.classList.toggle("is-open", p > 0.7);
+			ticking = false;
+		};
+		addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+		addEventListener("resize", update);
+		update();
+	});
+</script>

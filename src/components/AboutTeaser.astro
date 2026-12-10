@@ -7,9 +7,9 @@ interface Props { nr?: string; full?: boolean }
 const { nr = "04", full = false } = Astro.props;
 ---
 
-<section class="py-16 md:py-24" id="about">
+<section class="py-24 md:py-40" id="about">
 	<SectionHead nr={nr} titel="About" under={omMig.rubrik} lank={full ? undefined : { titel: "Read more", href: "/about" }} />
-	<div class="px-5 md:px-10 mt-10 grid md:grid-cols-2 gap-10 items-start">
+	<div class="px-5 md:px-10 mt-14 grid md:grid-cols-2 gap-10 items-start">
 		<div class="aspect-[4/5] overflow-hidden" data-reveal>
 			<Image src={foto} alt="Theodore Bain" widths={[500, 900]} sizes="(max-width: 768px) 100vw, 50vw" class="w-full h-full object-cover grayscale" />
 		</div>

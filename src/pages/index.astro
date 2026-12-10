@@ -7,6 +7,7 @@ import PortfolioList from "../components/PortfolioList.astro";
 import AboutTeaser from "../components/AboutTeaser.astro";
 import Faq from "../components/Faq.astro";
 import Vault from "../components/Vault.astro";
+import StudioVideo from "../components/StudioVideo.astro";
 import { getBeats, getPortfolio } from "../lib/beats";
 
 // Nyaste beatet hamnar automatiskt på startsidans vinyl
@@ -24,6 +25,7 @@ const nr = () => String(++n).padStart(2, "0");
 
 	<!-- allt nedanför glider upp som ett ark över vinylen -->
 	<div class="sheet">
+		<StudioVideo />
 		{rest.length > 0 && <BeatGrid beats={rest} heading="Beats" nr={nr()} allLink />}
 		<Vault nr={nr()} />
 		<Services nr={nr()} />

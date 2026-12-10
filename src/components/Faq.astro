@@ -5,9 +5,9 @@ interface Props { nr?: string }
 const { nr = "05" } = Astro.props;
 ---
 
-<section class="py-16 md:py-24" id="fragor">
+<section class="py-24 md:py-40" id="fragor">
 	<SectionHead nr={nr} titel="FAQ" under="Licenses · Delivery · Credits" />
-	<div class="px-5 md:px-10 mt-10">
+	<div class="px-5 md:px-10 mt-14">
 		{fragor.map((f, i) => (
 			<details class="faq border-t last:border-b border-paper/25 group" data-reveal style={`--d:${i * 60}ms`}>
 				<summary class="flex items-center justify-between gap-6 py-6">
