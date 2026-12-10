@@ -5,6 +5,6 @@ import { getBeats } from "../../lib/beats";
 const beats = await getBeats();
 ---
 
-<Layout title="All beats" description="All beats by Theodore Bain.">
-	<div class="pt-16 min-h-[85svh] flex flex-col justify-center"><BeatGrid beats={beats} heading="Beats" nr="All" /></div>
+<Layout title="Records" description="Records by Theodore Bain: beats for artists, for lease.">
+	<div class="pt-16 min-h-[85svh] flex flex-col justify-center"><BeatGrid beats={beats} heading="Records" nr="All" /></div>
 </Layout>

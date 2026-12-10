@@ -3,12 +3,12 @@ import type { CollectionEntry } from "astro:content";
 import SleeveCard from "./SleeveCard.astro";
 import SectionHead from "./SectionHead.astro";
 interface Props { beats: CollectionEntry<"beats">[]; heading?: string; nr?: string; allLink?: boolean }
-const { beats, heading = "Beats", nr = "01", allLink = false } = Astro.props;
+const { beats, heading = "Records", nr = "01", allLink = false } = Astro.props;
 ---
 
 <!-- Beatlistan: en rad omslag som man skrollar åt höger och vänster -->
 <section class="py-24 md:py-40" id="beats" data-shelf>
-	<SectionHead nr={nr} titel={heading} under={`${beats.length} beats · new vinyl every week`} lank={allLink ? { titel: "All beats", href: "/beats" } : undefined} />
+	<SectionHead nr={nr} titel={heading} under={`Beats for artists · ${beats.length} out now · new vinyl every week`} lank={allLink ? { titel: "All records", href: "/beats" } : undefined} />
 	<div class="px-5 md:px-10 flex items-center justify-between mt-6 mb-8" data-reveal>
 		<p class="label text-dim">Scroll sideways →</p>
 		<div class="flex gap-2">

@@ -2,8 +2,8 @@
 import type { CollectionEntry } from "astro:content";
 import Vinyl from "./Vinyl.astro";
 
-interface Props { beat: CollectionEntry<"beats">; eyebrow?: string; sticky?: boolean }
-const { beat, eyebrow = "Latest beat", sticky = false } = Astro.props;
+interface Props { beat: CollectionEntry<"beats">; eyebrow?: string; sticky?: boolean; crate?: boolean }
+const { beat, eyebrow = "Latest beat", sticky = false, crate = false } = Astro.props;
 const b = beat.data;
 const meta = [b.bpm && `${b.bpm} BPM`, b.tonart].filter(Boolean).join(" · ");
 ---
@@ -17,7 +17,7 @@ const meta = [b.bpm && `${b.bpm} BPM`, b.tonart].filter(Boolean).join(" · ");
 	<div class="text-center flex flex-col items-center gap-3">
 		<p class="label text-dim" data-reveal>{eyebrow}{meta && <> · {meta}</>}</p>
 		<h1 class="display text-[clamp(2.75rem,7vw,6.5rem)]" data-reveal style="--d:100ms">{b.titel}</h1>
-		<div class="flex gap-3 mt-2" data-reveal style="--d:200ms">
+		<div class="flex flex-wrap justify-center gap-3 mt-2" data-reveal style="--d:200ms">
 			{b.ljud && (
 				<button type="button" class="btn" data-play-toggle data-play-text>
 					▶ Play
@@ -25,6 +25,9 @@ const meta = [b.bpm && `${b.bpm} BPM`, b.tonart].filter(Boolean).join(" · ");
 			)}
 			{b.kopLank && (
 				<a href={b.kopLank} class="btn btn--solid">Buy / lease <span class="arrow">→</span></a>
+			)}
+			{crate && (
+				<a href="/crate" class="btn">Dig through the crate <span class="arrow">→</span></a>
 			)}
 		</div>
 		{b.ljud && (
