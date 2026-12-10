@@ -172,17 +172,19 @@ body::after {
 }
 @media (prefers-reduced-motion: reduce) { body::after { animation: none; } }
 
-/* ---------- Studiovideo: ruta som växer till helskärm ---------- */
-.studio { position: relative; height: 220svh; --p: 0; }
-.studio__stick { position: sticky; top: 0; height: 100svh; overflow: hidden; }
-.studio__frame {
-	position: absolute; inset: 0; overflow: hidden; background: #111;
-	/* från liten ruta i mitten till hela skärmen */
-	clip-path: inset(calc((1 - var(--p)) * 22%) calc((1 - var(--p)) * 30%) round calc((1 - var(--p)) * 1.5rem));
-}
-.studio__video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
-	transform: scale(calc(1.25 - var(--p) * .25)); }
-.studio__shade { position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,.75), rgba(0,0,0,0) 55%); opacity: var(--p); }
+/* ---------- Studiovideo: helbild som kommer upp med sidan ---------- */
+.studio { position: relative; border-radius: inherit; overflow: hidden; }
+.studio__stick { position: relative; width: 100%; aspect-ratio: 3 / 2; max-height: 100svh; min-height: 32rem; overflow: hidden; border-radius: inherit; }
+.studio__frame { position: absolute; inset: 0; overflow: hidden; background: #0b0b0b; border-radius: inherit; }
+.studio__video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.studio__shade { position: absolute; inset: 0; background:
+	linear-gradient(to top, rgba(0,0,0,.8), rgba(0,0,0,0) 55%),
+	radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,.55) 100%); }
+/* avsiktligt retrogryn ovanpå videon */
+.studio__grain { position: absolute; inset: -50%; pointer-events: none; opacity: .22; mix-blend-mode: overlay;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+	animation: studio-grain .5s steps(4) infinite; }
+@keyframes studio-grain { 0%{transform:translate(0,0)} 25%{transform:translate(-3%,2%)} 50%{transform:translate(2%,-3%)} 75%{transform:translate(-2%,-1%)} 100%{transform:translate(0,0)} }
 .studio__ph { position: absolute; top: 6.5rem; right: 2.5rem; color: rgba(255,255,255,.45); white-space: nowrap; }
 .studio__text { position: absolute; inset: auto 0 0 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 2rem; }
 .studio__line { display: block; overflow: hidden; }
@@ -192,7 +194,5 @@ body::after {
 .studio.is-open .studio__fade { opacity: 1; transform: none; }
 .studio__arrow { display: inline-block; animation: studio-bob 1.6s ease-in-out infinite; }
 @keyframes studio-bob { 50% { transform: translateY(4px); } }
-@media (max-width: 767px) {
-	.studio { height: 180svh; }
-	.studio__frame { clip-path: inset(calc((1 - var(--p)) * 25%) calc((1 - var(--p)) * 12%) round calc((1 - var(--p)) * 1rem)); }
-}
+@media (max-aspect-ratio: 4/5) { .studio__stick { aspect-ratio: auto; height: 100svh; } }
+@media (prefers-reduced-motion: reduce) { .studio__grain { animation: none; } }

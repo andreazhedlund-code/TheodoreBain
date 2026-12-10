@@ -1,16 +1,17 @@
 ---
-// Studiovideon: börjar som en liten ruta och växer till helskärm när man skrollar.
+// Studiovideon: en hel sektion som kommer upp med sidan när man skrollar förbi vinylen.
 // Rubriken nere till vänster, liten text nere till höger (som referenssidan).
 import { studio } from "../data/sajt";
 ---
 
 <section class="studio" data-studio>
 	<div class="studio__stick">
-		<div class="studio__frame" data-studio-frame>
+		<div class="studio__frame">
 			<video class="studio__video" muted loop playsinline preload="none" data-studio-video
 				data-desktop={studio.video} data-desktop-bild={studio.bild}
 				data-mobil={studio.videoMobil} data-mobil-bild={studio.bildMobil}></video>
 			<div class="studio__shade"></div>
+			<div class="studio__grain" aria-hidden="true"></div>
 			{studio.platshallare && <p class="label studio__ph">Placeholder · studio video coming soon</p>}
 		</div>
 
@@ -28,7 +29,6 @@ import { studio } from "../data/sajt";
 </section>
 
 <script>
-	const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 	document.querySelectorAll<HTMLElement>("[data-studio]").forEach((sec) => {
 		const video = sec.querySelector<HTMLVideoElement>("[data-studio-video]")!;
 		// Stående video på mobil (smal skärm), liggande på dator
@@ -43,19 +43,7 @@ import { studio } from "../data/sajt";
 			else video.pause();
 		}, { threshold: 0.15 }).observe(sec);
 
-		if (reduce) { sec.style.setProperty("--p", "1"); sec.classList.add("is-open"); return; }
-		let ticking = false;
-		const update = () => {
-			const r = sec.getBoundingClientRect();
-			const total = r.height - innerHeight;
-			// 0 när sektionen når toppen → 1 när den har skrollats en skärmhöjd
-			const p = Math.min(1, Math.max(0, (-r.top + innerHeight * 0.35) / (total * 0.75)));
-			sec.style.setProperty("--p", p.toFixed(4));
-			sec.classList.toggle("is-open", p > 0.7);
-			ticking = false;
-		};
-		addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
-		addEventListener("resize", update);
-		update();
+		// Texten glider in när halva videon syns
+		new IntersectionObserver(([e]) => { if (e.isIntersecting) sec.classList.add("is-open"); }, { threshold: 0.45 }).observe(sec);
 	});
 </script>
