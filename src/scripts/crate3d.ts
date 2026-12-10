@@ -169,7 +169,7 @@ export async function startCrate(root: HTMLElement) {
 	}
 
 	// ---------- skivorna ----------
-	type Item = Rec & { group: THREE.Group; sleeve: THREE.Mesh; disc: THREE.Mesh; body: RAPIER.RigidBody | null; col: RAPIER.Collider | null; inCrate: boolean; slot: number; out: number; spin: number; born: number; nudged: number; nudges: number };
+	type Item = Rec & { group: THREE.Group; sleeve: THREE.Mesh; disc: THREE.Mesh; body: RAPIER.RigidBody | null; col: RAPIER.Collider | null; inCrate: boolean; slot: number; out: number; spin: number; born: number; nudged: number; nudges: number; face: number; steerUntil: number };
 	const loader = new THREE.TextureLoader();
 	const sleeveGeo = new THREE.BoxGeometry(SLEEVE, SLEEVE, SLEEVE_T);
 	const discGeo = new THREE.CylinderGeometry(0.149, 0.149, 0.003, 64);
@@ -212,7 +212,7 @@ export async function startCrate(root: HTMLElement) {
 		sleeve.userData.rec = i; disc.userData.rec = i;
 		pickables.push(sleeve, disc);
 		crate.add(group);
-		return { ...rec, group, sleeve, disc, body: null, col: null, inCrate: true, slot: i, out: 0, spin: 0, born: 0, nudged: 0, nudges: 0 };
+		return { ...rec, group, sleeve, disc, body: null, col: null, inCrate: true, slot: i, out: 0, spin: 0, born: 0, nudged: 0, nudges: 0, face: 1, steerUntil: 0 };
 	});
 	// riktiga beats längst fram, så de syns och åker ut först
 	const order = [...items].sort((a, b) => Number(a.soon) - Number(b.soon));
@@ -326,7 +326,12 @@ export async function startCrate(root: HTMLElement) {
 	let emptyAt = 0;
 	const tmpV = new THREE.Vector3(), tmpQ = new THREE.Quaternion();
 	// i fysiken är omslaget 1,6 cm tjockt (det ritas tunnare) så att högar ligger stabilt
-	const REC_HALF_T = 0.008;
+	const REC_HALF_T = 0.008, EDGE_R = 0.005;
+	/** I luften vrider sig omslaget gärna så att framsidan landar uppåt (oftast, inte alltid). */
+	function aimFace(it: Item, upChance: number, ms: number) {
+		it.face = Math.random() < upChance ? 1 : -1;
+		it.steerUntil = performance.now() + ms;
+	}
 	function release(it: Item, pos: THREE.Vector3, vel: THREE.Vector3, spin: number) {
 		it.inCrate = false;
 		scene.attach(it.group);
@@ -341,13 +346,15 @@ export async function startCrate(root: HTMLElement) {
 				.setCcdEnabled(true),
 		);
 		const col = world.createCollider(
-			RAPIER.ColliderDesc.cuboid(SLEEVE / 2, SLEEVE / 2, REC_HALF_T).setMass(0.25).setFriction(0.6).setRestitution(0)
+			// rundade kanter: ett omslag kan inte balansera på kanten utan tippar och lägger sig
+			RAPIER.ColliderDesc.roundCuboid(SLEEVE / 2 - EDGE_R, SLEEVE / 2 - EDGE_R, REC_HALF_T - EDGE_R, EDGE_R).setMass(0.25).setFriction(0.6).setRestitution(0)
 				// krockar med backen först när den är ute
 				.setCollisionGroups(groups(G_REC, G_FLOOR | G_REC)),
 			body,
 		);
 		it.body = body; it.col = col;
 		it.born = performance.now();
+		aimFace(it, 0.8, 1500);
 		tips.start.classList.remove("is-on");
 		if (!queue.length && !emptyAt) emptyAt = performance.now();
 	}
@@ -475,6 +482,13 @@ export async function startCrate(root: HTMLElement) {
 		} else {
 			hd.it.body!.setLinearDamping(0.3); hd.it.body!.setAngularDamping(0.8);
 			if (quick) toggle(hd.it);
+			else if (hd.moved) {
+				// kastad skiva: landar troligen med framsidan upp. Ligger den på baksidan får den en liten lyft så den hinner vända.
+				const b = hd.it.body!, rq = b.rotation();
+				const faceY = tmpV.set(0, 0, 1).applyQuaternion(tmpQ.set(rq.x, rq.y, rq.z, rq.w)).y;
+				aimFace(hd.it, 0.9, 1400);
+				if (hd.it.face > 0 && faceY < 0.3) { const lv = b.linvel(); b.setLinvel({ x: lv.x, y: Math.max(lv.y, 0) + 1.6, z: lv.z }, true); }
+			}
 		}
 	};
 	canvas.addEventListener("pointerup", releasePointer);
@@ -507,7 +521,23 @@ export async function startCrate(root: HTMLElement) {
 	const qHead = new THREE.Quaternion(), qTilt = new THREE.Quaternion(), qAll = new THREE.Quaternion();
 	const Y = new THREE.Vector3(0, 1, 0), axis = new THREE.Vector3();
 	let pourAcc = 0, messShown = false, lastAutoPour = 0, acc = 0;
+	/** I luften vrids omslaget mjukt mot vald sida, oftast framsidan upp. Körs i varje fysiksteg. */
+	function steer(it: Item, now: number) {
+		const b = it.body!;
+		if (now > it.steerUntil || b.translation().y < 0.03 || (hold?.kind === "rec" && hold.it === it)) return;
+		const q = b.rotation();
+		const nrm = new THREE.Vector3(0, 0, 1).applyQuaternion(tmpQ.set(q.x, q.y, q.z, q.w));
+		const want = new THREE.Vector3(0, it.face, 0);
+		const ang = nrm.angleTo(want);
+		if (ang < 0.05) return;
+		const axis = new THREE.Vector3().crossVectors(nrm, want);
+		if (axis.lengthSq() < 1e-6) axis.set(1, 0, 0).applyQuaternion(tmpQ);
+		axis.normalize().multiplyScalar(Math.min(20, ang * 12));
+		const av = b.angvel(), k = 0.2;
+		b.setAngvel({ x: av.x + (axis.x - av.x) * k, y: av.y * (1 - k * 0.5), z: av.z + (axis.z - av.z) * k }, true);
+	}
 	function physicsStep(now: number) {
+		for (const it of items) if (it.body) steer(it, now);
 		// handen som håller en skiva: en dämpad fjäder mot målpunkten
 		if (hold?.kind === "rec" && hold.it.body) {
 			const b = hold.it.body, t = b.translation(), q = b.rotation(), lv = b.linvel(), av = b.angvel();
@@ -588,11 +618,11 @@ export async function startCrate(root: HTMLElement) {
 				it.group.quaternion.set(q.x, q.y, q.z, q.w);
 				// en skiva som blivit stående eller lutar (mot backen eller en vägg) får en knuff nertill så att den glider ner och lägger sig
 				const held = hold?.kind === "rec" && hold.it === it;
-				if (!held && now - it.born > 1500 && now - it.nudged > 700 && it.nudges < 16) {
+				if (!held && now - it.born > 1500 && now - it.nudged > 700 && it.nudges < 10) {
 					const qq = tmpQ.set(q.x, q.y, q.z, q.w);
 					const nrm = tmpV.set(0, 0, 1).applyQuaternion(qq);
 					const lv = it.body.linvel();
-					if (Math.abs(nrm.y) < 0.8 && Math.hypot(lv.x, lv.y, lv.z) < 0.06 && p.y < SLEEVE * 0.75) {
+					if (Math.abs(nrm.y) < 0.5 && Math.hypot(lv.x, lv.y, lv.z) < 0.08 && p.y < SLEEVE * 0.75) {
 						// omslagets "uppåt"-kant och åt vilket håll den lutar
 						const ax = new THREE.Vector3(1, 0, 0).applyQuaternion(qq), ay = new THREE.Vector3(0, 1, 0).applyQuaternion(qq);
 						const up = Math.abs(ax.y) > Math.abs(ay.y) ? ax.multiplyScalar(Math.sign(ax.y)) : ay.multiplyScalar(Math.sign(ay.y));
@@ -601,7 +631,7 @@ export async function startCrate(root: HTMLElement) {
 						lean.normalize();
 						// dra underkanten bort från det den lutar mot
 						const foot = { x: p.x - up.x * SLEEVE * 0.45, y: p.y - up.y * SLEEVE * 0.45, z: p.z - up.z * SLEEVE * 0.45 };
-						it.body.applyImpulseAtPoint({ x: -lean.x * 0.12, y: 0, z: -lean.z * 0.12 }, foot, true);
+						it.body.applyImpulseAtPoint({ x: -lean.x * 0.22, y: 0.03, z: -lean.z * 0.22 }, foot, true);
 						it.nudged = now; it.nudges++;
 					}
 				}
