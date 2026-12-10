@@ -20,7 +20,7 @@ const nr = () => String(++n).padStart(2, "0");
 ---
 
 <Layout title="Beats" description="Theodore Bain – producer. Beats, custom beats, mixing and mastering.">
-	{latest ? <BeatHero beat={latest} sticky /> : <p class="min-h-svh grid place-items-center text-dim">No beats yet.</p>}
+	{latest ? <BeatHero beat={latest} sticky crate /> : <p class="min-h-svh grid place-items-center text-dim">No beats yet.</p>}
 
 	<!-- allt nedanför glider upp som ett ark över vinylen -->
 	<div class="sheet">

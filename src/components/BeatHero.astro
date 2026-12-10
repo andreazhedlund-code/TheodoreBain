@@ -2,8 +2,8 @@
 import type { CollectionEntry } from "astro:content";
 import Vinyl from "./Vinyl.astro";
 
-interface Props { beat: CollectionEntry<"beats">; eyebrow?: string; sticky?: boolean }
-const { beat, eyebrow = "Latest beat", sticky = false } = Astro.props;
+interface Props { beat: CollectionEntry<"beats">; eyebrow?: string; sticky?: boolean; crate?: boolean }
+const { beat, eyebrow = "Latest beat", sticky = false, crate = false } = Astro.props;
 const b = beat.data;
 const meta = [b.bpm && `${b.bpm} BPM`, b.tonart].filter(Boolean).join(" · ");
 ---
@@ -33,6 +33,9 @@ const meta = [b.bpm && `${b.bpm} BPM`, b.tonart].filter(Boolean).join(" · ");
 				<input type="range" min="0" max="1000" value="0" step="1" class="scrub flex-1" aria-label="Seek" data-scrub />
 				<span data-time-dur class="tabular-nums w-10">–:––</span>
 			</div>
+		)}
+		{crate && (
+			<a href="/crate" class="label text-dim hover:text-accent transition-colors mt-4" data-reveal style="--d:300ms">Dig through the crate <span class="arrow">→</span></a>
 		)}
 	</div>
 
