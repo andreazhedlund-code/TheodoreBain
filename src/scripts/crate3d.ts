@@ -1,18 +1,22 @@
 // Vinyllådan i 3D: en orange plastback med skivor i omslag.
-// Besökaren lyfter backen och skakar den, skivorna flyger ut på golvet,
-// kan dras runt och spelas genom att man trycker på dem.
+// Ta tag i en kant på backen och lyft (dra uppåt) så häller den ut skivorna.
+// Skakar man den riktigt snabbt flyger de ut. Skivorna kan sedan dras runt och spelas.
 // Three.js ritar, cannon-es sköter fysiken. Måtten är i meter (som i verkligheten).
 import * as THREE from "three";
 import * as CANNON from "cannon-es";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 type Rec = { title: string; meta: string; src?: string; audio?: string; href: string; soon: boolean };
 
-// ---------- mått ----------
+// ---------- mått och känsla ----------
 const SLEEVE = 0.315; // ett LP-omslag är 31,5 cm
 const SLEEVE_T = 0.008;
 const CRATE = { w: 0.40, d: 0.36, h: 0.24, wall: 0.012 };
-const LIFT = 0.13; // så högt lådan lyfts när man håller i den
-const ORANGE = "#f26a1b";
+const LIFT = 0.12; // så högt backen lyfts när man håller i den
+const MAX_TILT = THREE.MathUtils.degToRad(115); // så långt man kan tippa backen
+const POUR_FROM = THREE.MathUtils.degToRad(32); // vid den här lutningen börjar skivorna glida ut
+const FLING_SPEED = 2.2; // m/s: så snabbt man måste skaka för att skivorna ska flyga ut
+const ORANGE = "#f0651a";
 const COVERS = ["#d33a2c", "#e9e5dc", "#c9b48f", "#1d1d1d", "#2f4a3a", "#e8b33a", "#3b4a6b", "#ededeb", "#8e5a3c", "#5b5b5b"];
 
 const G_FLOOR = 1, G_REC = 2, G_CRATE = 4;
@@ -32,6 +36,7 @@ export function startCrate(root: HTMLElement) {
 	const barToggle = root.querySelector<HTMLButtonElement>("[data-bar-toggle]")!;
 	const barLink = root.querySelector<HTMLAnchorElement>("[data-bar-link]")!;
 	const mobile = matchMedia("(pointer: coarse)").matches;
+	const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 	// ---------- renderare, scen, kamera ----------
 	const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -39,31 +44,35 @@ export function startCrate(root: HTMLElement) {
 	renderer.shadowMap.enabled = true;
 	renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 	renderer.toneMapping = THREE.ACESFilmicToneMapping;
-	renderer.toneMappingExposure = 1.05;
+	renderer.toneMappingExposure = 1.0;
 	renderer.outputColorSpace = THREE.SRGBColorSpace;
 	mount.append(renderer.domElement);
 	const canvas = renderer.domElement;
 	canvas.tabIndex = 0;
-	canvas.setAttribute("aria-label", "A crate of records. Lift it and shake it, then tap a record to listen.");
+	canvas.setAttribute("aria-label", "A crate of records. Grab an edge and lift it to pour them out, then tap a record to listen.");
 
 	const scene = new THREE.Scene();
 	scene.background = new THREE.Color("#070707");
 	scene.fog = new THREE.Fog("#070707", 2, 5);
+	// mjuka reflexer i plasten och omslagen (ett neutralt "rum")
+	const pmrem = new THREE.PMREMGenerator(renderer);
+	scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+	scene.environmentIntensity = 0.28;
 	const camera = new THREE.PerspectiveCamera(36, 1, 0.05, 30);
 
-	// ljus: varmt huvudljus snett framifrån-vänster, svagt fyllnadsljus
-	scene.add(new THREE.HemisphereLight("#fff4e6", "#1a1410", 0.55));
-	const sun = new THREE.DirectionalLight("#fff1dd", 2.6);
-	sun.position.set(-1.2, 3.2, 1.8);
-	sun.castShadow = true;
-	sun.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
-	Object.assign(sun.shadow.camera, { left: -2.2, right: 2.2, top: 2.2, bottom: -2.2, near: 0.5, far: 8 });
-	sun.shadow.bias = -0.0004;
-	sun.shadow.normalBias = 0.01;
-	sun.shadow.radius = 4;
-	scene.add(sun);
-	const rim = new THREE.DirectionalLight("#9fb6ff", 0.5);
-	rim.position.set(1.5, 1.2, -2);
+	// ljus: en mjuk spotlight ovanifrån som ger en ljuskägla på golvet, resten faller i mörker
+	scene.add(new THREE.HemisphereLight("#fff4e6", "#140f0b", 0.25));
+	const spot = new THREE.SpotLight("#ffefd9", 38, 9, THREE.MathUtils.degToRad(38), 0.85, 1.6);
+	spot.position.set(-0.7, 3.4, 1.4);
+	spot.target.position.set(0, 0, -0.1);
+	spot.castShadow = true;
+	spot.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
+	spot.shadow.bias = -0.0003;
+	spot.shadow.normalBias = 0.012;
+	spot.shadow.camera.near = 1; spot.shadow.camera.far = 7;
+	scene.add(spot, spot.target);
+	const rim = new THREE.DirectionalLight("#a9bcff", 0.35);
+	rim.position.set(1.8, 1.4, -2.2);
 	scene.add(rim);
 
 	// golv: mörk betong med lite struktur
@@ -73,19 +82,24 @@ export function startCrate(root: HTMLElement) {
 	floorTex.colorSpace = THREE.SRGBColorSpace;
 	const floorMesh = new THREE.Mesh(
 		new THREE.PlaneGeometry(14, 14),
-		new THREE.MeshStandardMaterial({ color: "#3a3836", map: floorTex, roughness: 0.92 }),
+		new THREE.MeshStandardMaterial({ color: "#3a3836", map: floorTex, roughness: 0.94, envMapIntensity: 0.2 }),
 	);
 	floorMesh.rotation.x = -Math.PI / 2;
 	floorMesh.receiveShadow = true;
 	scene.add(floorMesh);
 
-	// ---------- fysik ----------
+	// ---------- fysik (lugn och stabil: låg studs, hög friktion, små tidssteg) ----------
 	const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -9.82, 0) });
 	world.broadphase = new CANNON.SAPBroadphase(world);
 	world.allowSleep = true;
-	(world.solver as CANNON.GSSolver).iterations = 14;
-	world.defaultContactMaterial.friction = 0.38;
-	world.defaultContactMaterial.restitution = 0.12;
+	(world.solver as CANNON.GSSolver).iterations = 24;
+	(world.solver as CANNON.GSSolver).tolerance = 1e-5;
+	world.defaultContactMaterial.friction = 0.55;
+	world.defaultContactMaterial.restitution = 0.0;
+	world.defaultContactMaterial.contactEquationStiffness = 5e6;
+	world.defaultContactMaterial.contactEquationRelaxation = 4;
+	world.defaultContactMaterial.frictionEquationStiffness = 5e6;
+	world.defaultContactMaterial.frictionEquationRelaxation = 4;
 	const floorBody = new CANNON.Body({ type: CANNON.Body.STATIC, shape: new CANNON.Plane(), collisionFilterGroup: G_FLOOR });
 	floorBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
 	world.addBody(floorBody);
@@ -95,7 +109,10 @@ export function startCrate(root: HTMLElement) {
 	const crate = new THREE.Group();
 	scene.add(crate);
 	const plastic = (alpha?: THREE.Texture) =>
-		new THREE.MeshStandardMaterial({ color: ORANGE, roughness: 0.42, metalness: 0, alphaMap: alpha, alphaTest: alpha ? 0.5 : 0, side: alpha ? THREE.DoubleSide : THREE.FrontSide });
+		new THREE.MeshPhysicalMaterial({
+			color: ORANGE, roughness: 0.48, metalness: 0, clearcoat: 0.25, clearcoatRoughness: 0.5, envMapIntensity: 0.6,
+			alphaMap: alpha, alphaTest: alpha ? 0.5 : 0, side: alpha ? THREE.DoubleSide : THREE.FrontSide,
+		});
 	const longWall = new THREE.CanvasTexture(slotsCanvas(640, Math.round(640 * CRATE.h / CRATE.w), false));
 	const shortWall = new THREE.CanvasTexture(slotsCanvas(576, Math.round(576 * CRATE.h / CRATE.d), true));
 	const solid = plastic();
@@ -126,17 +143,34 @@ export function startCrate(root: HTMLElement) {
 	// etikett i kartong på framsidan
 	const labelTex = new THREE.CanvasTexture(labelCanvas());
 	labelTex.colorSpace = THREE.SRGBColorSpace;
-	const label = add(new THREE.PlaneGeometry(0.1, 0.066), new THREE.MeshStandardMaterial({ color: "#ffffff", map: labelTex, roughness: 0.95 }), w * 0.24, h * 0.42, d / 2 + 0.0035);
+	const label = add(new THREE.PlaneGeometry(0.1, 0.066), new THREE.MeshStandardMaterial({ color: "#ffffff", map: labelTex, roughness: 0.95, envMapIntensity: 0.2 }), w * 0.24, h * 0.42, d / 2 + 0.0035);
 	label.castShadow = false;
 
-	// fysik-kropp för backen (styrs av användaren)
-	const crateBody = new CANNON.Body({ type: CANNON.Body.KINEMATIC, collisionFilterGroup: G_CRATE, collisionFilterMask: G_REC });
-	crateBody.addShape(new CANNON.Box(new CANNON.Vec3(w / 2, 0.01, d / 2)), new CANNON.Vec3(0, 0.01, 0));
-	crateBody.addShape(new CANNON.Box(new CANNON.Vec3(w / 2, h / 2, 0.012)), new CANNON.Vec3(0, h / 2, d / 2));
-	crateBody.addShape(new CANNON.Box(new CANNON.Vec3(w / 2, h / 2, 0.012)), new CANNON.Vec3(0, h / 2, -d / 2));
-	crateBody.addShape(new CANNON.Box(new CANNON.Vec3(0.012, h / 2, d / 2)), new CANNON.Vec3(-w / 2, h / 2, 0));
-	crateBody.addShape(new CANNON.Box(new CANNON.Vec3(0.012, h / 2, d / 2)), new CANNON.Vec3(w / 2, h / 2, 0));
+	// Backens fysik-kropp: styrs av handen när man håller i den, annars står den på golvet (eller på skivorna)
+	const CRATE_MASS = 1.4;
+	const crateBody = new CANNON.Body({
+		mass: CRATE_MASS, collisionFilterGroup: G_CRATE, collisionFilterMask: G_FLOOR | G_REC,
+		linearDamping: 0.2, angularDamping: 0.5, sleepSpeedLimit: 0.08, sleepTimeLimit: 0.4, allowSleep: true,
+	});
+	const T = 0.014; // väggarna är lite tjockare i fysiken så att inget smiter igenom
+	crateBody.addShape(new CANNON.Box(new CANNON.Vec3(w / 2, T, d / 2)), new CANNON.Vec3(0, T, 0));
+	crateBody.addShape(new CANNON.Box(new CANNON.Vec3(w / 2, h / 2, T)), new CANNON.Vec3(0, h / 2, d / 2 - T));
+	crateBody.addShape(new CANNON.Box(new CANNON.Vec3(w / 2, h / 2, T)), new CANNON.Vec3(0, h / 2, -d / 2 + T));
+	crateBody.addShape(new CANNON.Box(new CANNON.Vec3(T, h / 2, d / 2)), new CANNON.Vec3(-w / 2 + T, h / 2, 0));
+	crateBody.addShape(new CANNON.Box(new CANNON.Vec3(T, h / 2, d / 2)), new CANNON.Vec3(w / 2 - T, h / 2, 0));
+	crateBody.position.set(0, 0.001, 0.02);
 	world.addBody(crateBody);
+	function setCrateHeld(on: boolean) {
+		if (on) {
+			crateBody.type = CANNON.Body.KINEMATIC;
+			crateBody.mass = 0;
+		} else {
+			crateBody.type = CANNON.Body.DYNAMIC;
+			crateBody.mass = CRATE_MASS;
+		}
+		crateBody.updateMassProperties();
+		crateBody.wakeUp();
+	}
 
 	// ---------- skivorna ----------
 	type Item = Rec & { group: THREE.Group; sleeve: THREE.Mesh; disc: THREE.Mesh; body: CANNON.Body | null; inCrate: boolean; slot: number; out: number; spin: number; born: number };
@@ -144,7 +178,7 @@ export function startCrate(root: HTMLElement) {
 	const sleeveGeo = new THREE.BoxGeometry(SLEEVE, SLEEVE, SLEEVE_T);
 	const discGeo = new THREE.CylinderGeometry(0.149, 0.149, 0.003, 64);
 	discGeo.rotateX(Math.PI / 2); // skivans axel längs omslagets normal
-	const edgeMat = new THREE.MeshStandardMaterial({ color: "#cfc6b4", roughness: 0.9 });
+	const edgeMat = new THREE.MeshStandardMaterial({ color: "#cfc6b4", roughness: 0.9, envMapIntensity: 0.3 });
 	const discSide = new THREE.MeshStandardMaterial({ color: "#111", roughness: 0.4 });
 	const pickables: THREE.Object3D[] = [];
 
@@ -152,11 +186,11 @@ export function startCrate(root: HTMLElement) {
 		const group = new THREE.Group();
 		const coverTex = new THREE.CanvasTexture(coverCanvas(rec, i));
 		coverTex.colorSpace = THREE.SRGBColorSpace;
-		coverTex.anisotropy = 4;
+		coverTex.anisotropy = 8;
 		const backTex = new THREE.CanvasTexture(backCanvas(rec, i));
 		backTex.colorSpace = THREE.SRGBColorSpace;
-		const coverMat = new THREE.MeshStandardMaterial({ map: coverTex, roughness: 0.75 });
-		const sleeve = new THREE.Mesh(sleeveGeo, [edgeMat, edgeMat, edgeMat, edgeMat, coverMat, new THREE.MeshStandardMaterial({ map: backTex, roughness: 0.8 })]);
+		const coverMat = new THREE.MeshPhysicalMaterial({ map: coverTex, roughness: 0.62, clearcoat: 0.15, clearcoatRoughness: 0.6, envMapIntensity: 0.45 });
+		const sleeve = new THREE.Mesh(sleeveGeo, [edgeMat, edgeMat, edgeMat, edgeMat, coverMat, new THREE.MeshStandardMaterial({ map: backTex, roughness: 0.8, envMapIntensity: 0.3 })]);
 		sleeve.castShadow = true; sleeve.receiveShadow = true;
 		group.add(sleeve);
 
@@ -184,18 +218,17 @@ export function startCrate(root: HTMLElement) {
 		crate.add(group);
 		return { ...rec, group, sleeve, disc, body: null, inCrate: true, slot: i, out: 0, spin: 0, born: 0 };
 	});
-	// riktiga beats längst fram, så de syns och flyger ut först
+	// riktiga beats längst fram, så de syns och åker ut först
 	const order = [...items].sort((a, b) => Number(a.soon) - Number(b.soon));
 	order.forEach((it, i) => (it.slot = i));
 	const queue = [...order];
-	function placeInCrate(it: Item, t: number, shake: number) {
+	function placeInCrate(it: Item, lean: number) {
 		const n = items.length;
 		const z = d / 2 - 0.04 - it.slot * ((d - 0.08) / Math.max(1, n - 1));
-		const wob = Math.sin(t * 31 + it.slot * 1.7) * 0.05 * shake;
-		it.group.position.set(Math.sin(it.slot * 2.1) * 0.008, 0.012 + SLEEVE / 2 + Math.abs(wob) * 0.1, z);
-		it.group.rotation.set(-0.16 - it.slot * 0.004 + wob, Math.sin(it.slot * 1.3) * 0.02, Math.sin(it.slot * 3.7) * 0.012);
+		it.group.position.set(Math.sin(it.slot * 2.1) * 0.006, 0.014 + SLEEVE / 2, z);
+		it.group.rotation.set(-0.16 - it.slot * 0.004 + lean, Math.sin(it.slot * 1.3) * 0.015, Math.sin(it.slot * 3.7) * 0.01);
 	}
-	items.forEach((it) => placeInCrate(it, 0, 0));
+	items.forEach((it) => placeInCrate(it, 0));
 	for (const m of crate.children) if (m.userData.crate) pickables.push(m);
 
 	// ---------- kamera och gränser ----------
@@ -203,7 +236,7 @@ export function startCrate(root: HTMLElement) {
 	const bounds = { x: 1, zNear: 1, zFar: -1 };
 	const ray = new THREE.Raycaster();
 	const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-	const v3 = new THREE.Vector3();
+	const camBase = new THREE.Vector3(), camTarget = new THREE.Vector3();
 	function hitFloor(nx: number, ny: number, y = 0) {
 		ray.setFromCamera(new THREE.Vector2(nx, ny), camera);
 		floorPlane.constant = -y;
@@ -215,12 +248,13 @@ export function startCrate(root: HTMLElement) {
 		camera.aspect = W / H;
 		const vf = THREE.MathUtils.degToRad(camera.fov);
 		const hf = 2 * Math.atan(Math.tan(vf / 2) * camera.aspect);
-		const need = camera.aspect < 1 ? 0.58 : 1.1; // halva golvbredden som ska synas vid lådan
+		const need = camera.aspect < 1 ? 0.58 : 1.1; // halva golvbredden som ska synas vid backen
 		const dist = Math.max(1.35, need / Math.tan(hf / 2));
 		const el = THREE.MathUtils.degToRad(camera.aspect < 1 ? 44 : 38);
-		const target = new THREE.Vector3(0, 0.05, camera.aspect < 1 ? -0.1 : -0.12);
-		camera.position.set(0, Math.sin(el) * dist, Math.cos(el) * dist).add(target);
-		camera.lookAt(target);
+		camTarget.set(0, 0.05, camera.aspect < 1 ? -0.1 : -0.12);
+		camBase.set(0, Math.sin(el) * dist, Math.cos(el) * dist).add(camTarget);
+		camera.position.copy(camBase);
+		camera.lookAt(camTarget);
 		camera.updateProjectionMatrix();
 		camera.updateMatrixWorld();
 		(scene.fog as THREE.Fog).near = dist * 0.95;
@@ -228,11 +262,11 @@ export function startCrate(root: HTMLElement) {
 
 		// osynliga väggar runt det golv som syns i bild
 		const near = hitFloor(1, -0.92), far = hitFloor(0, 0.62);
-		bounds.x = Math.max(0.35, (near?.x ?? 1) - 0.04);
+		bounds.x = Math.max(0.35, (near?.x ?? 1) - SLEEVE * 0.42); // så att hela omslaget syns även vid kanten
 		bounds.zNear = (near?.z ?? 1) - 0.02;
-		bounds.zFar = far?.z ?? -1.2;
+		bounds.zFar = (far?.z ?? -1.2) + 0.08;
 		for (const b of wallBodies) world.removeBody(b);
-		const T = 0.5, HH = 1.5;
+		const TW = 0.5, HH = 0.012; // låga kanter: skivorna stannar, men inget står och lutar mot en osynlig vägg
 		const mk = (hx: number, hz: number, x: number, z: number) => {
 			const b = new CANNON.Body({ type: CANNON.Body.STATIC, shape: new CANNON.Box(new CANNON.Vec3(hx, HH, hz)), collisionFilterGroup: G_FLOOR });
 			b.position.set(x, HH, z);
@@ -241,23 +275,16 @@ export function startCrate(root: HTMLElement) {
 		};
 		const midZ = (bounds.zNear + bounds.zFar) / 2, halfZ = (bounds.zNear - bounds.zFar) / 2;
 		wallBodies = [
-			mk(bounds.x + T * 2, T, 0, bounds.zNear + T),
-			mk(bounds.x + T * 2, T, 0, bounds.zFar - T),
-			mk(T, halfZ + T * 2, -bounds.x - T, midZ),
-			mk(T, halfZ + T * 2, bounds.x + T, midZ),
+			mk(bounds.x + TW * 2, TW, 0, bounds.zNear + TW),
+			mk(bounds.x + TW * 2, TW, 0, bounds.zFar - TW),
+			mk(TW, halfZ + TW * 2, -bounds.x - TW, midZ),
+			mk(TW, halfZ + TW * 2, bounds.x + TW, midZ),
 		];
 		if (tips.start.classList.contains("is-on")) placeStartTip();
 	}
 
-	// ---------- lådans läge ----------
-	const cr = {
-		pos: new THREE.Vector3(0, 0, 0.02), target: new THREE.Vector3(0, 0, 0.02),
-		y: 0, vel: new THREE.Vector3(), tilt: new THREE.Vector2(), kick: 0, kickDir: new THREE.Vector2(0, 1), shake: 0,
-	};
-	crateBody.position.set(cr.pos.x, 0, cr.pos.z);
-
 	function placeStartTip() {
-		const p = new THREE.Vector3(cr.pos.x - w / 2, h + 0.12, cr.pos.z).project(camera);
+		const p = new THREE.Vector3(crateBody.position.x - w / 2, h + 0.12, crateBody.position.z).project(camera);
 		const sx = (p.x * 0.5 + 0.5) * W, sy = (-p.y * 0.5 + 0.5) * H;
 		const r = tips.start.getBoundingClientRect();
 		tips.start.style.left = Math.max(12, Math.min(W - r.width - 12, sx - r.width * 0.7)) + "px";
@@ -295,35 +322,55 @@ export function startCrate(root: HTMLElement) {
 		toastTimer = window.setTimeout(() => toast.classList.remove("is-on"), 1600);
 	}
 
-	// ---------- skivor flyger ur backen ----------
+	// ---------- skivor lämnar backen ----------
 	let emptyAt = 0;
+	// fysiken är lite tjockare än omslaget så att staplar ligger still
 	const recShape = new CANNON.Box(new CANNON.Vec3(SLEEVE / 2, SLEEVE / 2, 0.007));
-	function eject(count: number, dir: THREE.Vector2, power: number) {
-		if (!queue.length) return;
-		const u = dir.clone().normalize();
-		cr.kick = 1; cr.kickDir.copy(u);
+	const tmpV = new THREE.Vector3(), tmpQ = new THREE.Quaternion();
+	/** Skapar en fysik-skiva av en skiva som står i backen. */
+	function release(it: Item, pos: THREE.Vector3, vel: THREE.Vector3, spin: number) {
+		it.inCrate = false;
+		scene.attach(it.group);
+		const body = new CANNON.Body({
+			mass: 0.2, shape: recShape, linearDamping: 0.22, angularDamping: 0.55,
+			collisionFilterGroup: G_REC, collisionFilterMask: G_FLOOR | G_REC, // krockar med backen först när den är ute
+			sleepSpeedLimit: 0.12, sleepTimeLimit: 0.35, allowSleep: true,
+		});
+		body.position.set(pos.x, pos.y, pos.z);
+		it.group.getWorldQuaternion(tmpQ);
+		body.quaternion.set(tmpQ.x, tmpQ.y, tmpQ.z, tmpQ.w);
+		body.velocity.set(vel.x, vel.y, vel.z);
+		body.angularVelocity.set((Math.random() - 0.5) * spin, (Math.random() - 0.5) * spin * 0.5, (Math.random() - 0.5) * spin);
+		world.addBody(body);
+		it.body = body;
+		it.born = performance.now();
 		tips.start.classList.remove("is-on");
-		crate.updateMatrixWorld(true);
-		for (let n = 0; n < count && queue.length; n++) {
-			const it = queue.shift()!;
-			it.inCrate = false;
-			scene.attach(it.group); // behåll läget i världen
-			const body = new CANNON.Body({
-				mass: 0.22, shape: recShape, linearDamping: 0.08, angularDamping: 0.12,
-				collisionFilterGroup: G_REC, collisionFilterMask: G_FLOOR | G_REC, // krockar med backen först efter en stund
-				sleepSpeedLimit: 0.06, sleepTimeLimit: 0.6,
-			});
-			body.position.set(it.group.position.x + u.x * 0.14, it.group.position.y + 0.18, it.group.position.z + u.y * 0.14);
-			body.quaternion.set(it.group.quaternion.x, it.group.quaternion.y, it.group.quaternion.z, it.group.quaternion.w);
-			const sp = (1.4 + power * 0.8) * (0.75 + Math.random() * 0.5);
-			const side = (Math.random() - 0.5) * 0.9;
-			body.velocity.set((u.x - u.y * side) * sp + cr.vel.x * 0.3, 1.5 + Math.random() * 1.1, (u.y + u.x * side) * sp + cr.vel.z * 0.3);
-			body.angularVelocity.set((Math.random() - 0.5) * 9, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 9);
-			world.addBody(body);
-			it.body = body;
-			it.born = performance.now();
-		}
 		if (!queue.length && !emptyAt) emptyAt = performance.now();
+	}
+	/** Häller: den skiva som ligger närmast den sänkta kanten glider ut över kanten. */
+	function pourOne(down: THREE.Vector3) {
+		// välj skivan närmast kanten som pekar nedåt
+		crate.updateMatrixWorld(true);
+		let best = 0, bestDot = -Infinity;
+		queue.forEach((it, i) => { it.group.getWorldPosition(tmpV); const dt = tmpV.sub(crate.position).dot(down); if (dt > bestDot) { bestDot = dt; best = i; } });
+		const it = queue.splice(best, 1)[0];
+		it.group.getWorldPosition(tmpV);
+		// flytta ut den över kanten så att den inte startar inne i väggen
+		const reach = Math.abs(down.x) * w / 2 + Math.abs(down.z) * d / 2 + 0.04;
+		const p = new THREE.Vector3(crate.position.x + down.x * reach, Math.max(tmpV.y, 0.2), crate.position.z + down.z * reach);
+		const v = down.clone().multiplyScalar(0.55 + Math.random() * 0.35).add(new THREE.Vector3((Math.random() - 0.5) * 0.15, -0.2, (Math.random() - 0.5) * 0.15));
+		release(it, p, v, 1.5);
+	}
+	/** Slänger: en riktigt snabb skakning kastar ut skivor åt det hållet backen rörde sig. */
+	function fling(dir: THREE.Vector2, power: number) {
+		const u = dir.clone().normalize();
+		for (let n = 0; n < Math.min(2, queue.length); n++) {
+			const it = queue.shift()!;
+			it.group.getWorldPosition(tmpV);
+			const p = new THREE.Vector3(tmpV.x + u.x * 0.12, tmpV.y + 0.2, tmpV.z + u.y * 0.12);
+			const sp = (0.9 + power * 0.5) * (0.8 + Math.random() * 0.4);
+			release(it, p, new THREE.Vector3(u.x * sp, 1.2 + Math.random() * 0.5, u.y * sp), 5);
+		}
 	}
 
 	// ---------- pekare ----------
@@ -343,11 +390,16 @@ export function startCrate(root: HTMLElement) {
 	// tomma golvet får skrolla sidan på mobilen, men inte när man tar i något
 	canvas.addEventListener("touchstart", (e) => { if (pick(e.touches[0])) e.preventDefault(); }, { passive: false });
 
-	type Hold =
-		| { kind: "crate"; id: number; off: THREE.Vector3; t: number; sx: number; sy: number; moved: boolean; peak: THREE.Vector2; lastEject: number; lt: number; last: THREE.Vector3; v: THREE.Vector2 }
-		| { kind: "rec"; id: number; it: Item; c: CANNON.PointToPointConstraint; hand: CANNON.Body; t: number; sx: number; sy: number; moved: boolean };
-	let hold: Hold | null = null;
-	const handY = 0.16;
+	// Backen: tar man i kanten och drar uppåt tippas den (och häller). Tar man mitt på flyttas den.
+	type CrateHold = {
+		kind: "crate"; id: number; t: number; sx: number; sy: number; moved: boolean;
+		off: THREE.Vector3; lever: THREE.Vector3 | null; tilt: number; heading: number;
+		v: THREE.Vector2; peak: THREE.Vector2; last: THREE.Vector3; lt: number; lastFling: number;
+	};
+	type RecHold = { kind: "rec"; id: number; it: Item; c: CANNON.PointToPointConstraint; hand: CANNON.Body; t: number; sx: number; sy: number; moved: boolean };
+	let hold: CrateHold | RecHold | null = null;
+	const handY = 0.14;
+	const cr = { target: new THREE.Vector3(0, 0, 0.02), pos: new THREE.Vector3(0, 0, 0.02), y: 0, tilt: 0, lever: new THREE.Vector3(0, 0, 1), sway: new THREE.Vector2(), heading: 0 };
 
 	canvas.addEventListener("pointerdown", (e) => {
 		const p = pick(e);
@@ -356,9 +408,27 @@ export function startCrate(root: HTMLElement) {
 		canvas.setPointerCapture(e.pointerId);
 		const now = performance.now();
 		if (p.kind === "crate") {
-			const f = hitFloor(ndc(e).x, ndc(e).y, LIFT * 0.5) ?? cr.pos.clone();
-			f.y = LIFT * 0.5;
-			hold = { kind: "crate", id: e.pointerId, off: cr.target.clone().sub(f).setY(0), t: now, sx: e.clientX, sy: e.clientY, moved: false, peak: new THREE.Vector2(), lastEject: 0, lt: now, last: f.clone(), v: new THREE.Vector2() };
+			// var på backen tog man tag? (i backens egna koordinater, -1..1)
+			const local = crate.worldToLocal(p.point.clone());
+			const gx = local.x / (w / 2), gz = local.z / (d / 2);
+			let lever: THREE.Vector3 | null = null;
+			if (Math.max(Math.abs(gx), Math.abs(gz)) > 0.55) lever = Math.abs(gx) > Math.abs(gz) ? new THREE.Vector3(Math.sign(gx), 0, 0) : new THREE.Vector3(0, 0, Math.sign(gz));
+			// hävarmen i världen (backen kan ha vridits)
+			if (lever) lever.applyQuaternion(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), cr.heading));
+			const f = hitFloor(ndc(e).x, ndc(e).y, LIFT) ?? new THREE.Vector3();
+			// börja från där backen står nu (den kan ha vält eller knuffats)
+			cr.pos.set(crateBody.position.x, 0, crateBody.position.z);
+			cr.target.copy(cr.pos);
+			cr.y = crateBody.position.y;
+			const eu = new THREE.Euler().setFromQuaternion(new THREE.Quaternion(crateBody.quaternion.x, crateBody.quaternion.y, crateBody.quaternion.z, crateBody.quaternion.w), "YXZ");
+			cr.heading = eu.y;
+			setCrateHeld(true);
+			hold = {
+				kind: "crate", id: e.pointerId, t: now, sx: e.clientX, sy: e.clientY, moved: false,
+				off: cr.target.clone().sub(f).setY(0), lever, tilt: 0, heading: cr.heading,
+				v: new THREE.Vector2(), peak: new THREE.Vector2(), last: f.clone(), lt: now, lastFling: 0,
+			};
+			if (lever) cr.lever.copy(lever);
 			canvas.style.cursor = "grabbing";
 		} else {
 			const b = p.it.body!;
@@ -367,9 +437,9 @@ export function startCrate(root: HTMLElement) {
 			const hand = new CANNON.Body({ type: CANNON.Body.KINEMATIC, collisionFilterGroup: 0, collisionFilterMask: 0 });
 			hand.position.set(p.point.x, Math.max(handY, p.point.y), p.point.z);
 			world.addBody(hand);
-			const c = new CANNON.PointToPointConstraint(b, local, hand, new CANNON.Vec3(0, 0, 0), 4);
+			const c = new CANNON.PointToPointConstraint(b, local, hand, new CANNON.Vec3(0, 0, 0), 3);
 			world.addConstraint(c);
-			b.linearDamping = 0.6; b.angularDamping = 0.6;
+			b.linearDamping = 0.85; b.angularDamping = 0.9;
 			hold = { kind: "rec", id: e.pointerId, it: p.it, c, hand, t: now, sx: e.clientX, sy: e.clientY, moved: false };
 			canvas.style.cursor = "grabbing";
 		}
@@ -383,19 +453,22 @@ export function startCrate(root: HTMLElement) {
 		if (Math.hypot(e.clientX - hold.sx, e.clientY - hold.sy) > 7) hold.moved = true;
 		const n = ndc(e);
 		if (hold.kind === "crate") {
-			const f = hitFloor(n.x, n.y, LIFT * 0.5);
+			const f = hitFloor(n.x, n.y, LIFT);
 			if (!f) return;
-			cr.target.set(
-				THREE.MathUtils.clamp(f.x + hold.off.x, -bounds.x + w / 2, bounds.x - w / 2),
-				0,
-				THREE.MathUtils.clamp(f.z + hold.off.z, bounds.zFar + d / 2, bounds.zNear - d / 2),
-			);
+			if (hold.lever) {
+				// dra uppåt = lyft kanten man håller i (backen står kvar på samma ställe)
+				const up = (hold.sy - e.clientY) / (H * 0.32);
+				hold.tilt = THREE.MathUtils.clamp(up, 0, 1) * MAX_TILT;
+			} else {
+				cr.target.set(f.x + hold.off.x, 0, f.z + hold.off.z);
+			}
+			cr.target.x = THREE.MathUtils.clamp(cr.target.x, -bounds.x + w / 2, bounds.x - w / 2);
+			cr.target.z = THREE.MathUtils.clamp(cr.target.z, bounds.zFar + d / 2, bounds.zNear - d / 2);
 			// hastighet (m/s) mätt på fingret, oberoende av bildfrekvensen
 			const now = performance.now(), dtm = Math.max(8, now - hold.lt) / 1000;
-			const raw = new THREE.Vector2((f.x - hold.last.x) / dtm, (f.z - hold.last.z) / dtm);
-			hold.v.lerp(raw, 0.6);
+			hold.v.lerp(new THREE.Vector2((f.x - hold.last.x) / dtm, (f.z - hold.last.z) / dtm), 0.6);
 			hold.last.copy(f); hold.lt = now;
-			shakeCheck(now, hold.v);
+			shakeCheck(now);
 		} else {
 			const f = hitFloor(n.x, n.y, handY);
 			if (!f) return;
@@ -405,40 +478,44 @@ export function startCrate(root: HTMLElement) {
 			);
 		}
 	});
-	const release = (e: PointerEvent) => {
+	const releasePointer = (e: PointerEvent) => {
 		if (!hold || e.pointerId !== hold.id) return;
 		const hd = hold;
 		hold = null;
 		canvas.style.cursor = "";
 		const quick = !hd.moved && performance.now() - hd.t < 350;
 		if (hd.kind === "crate") {
-			if (quick) eject(2, new THREE.Vector2(Math.random() - 0.5, 1), 0.4);
+			// släpp: backen blir en vanlig sak som faller ner och landar (på golvet eller på skivorna)
+			setCrateHeld(false);
+			crateBody.velocity.set(hd.v.x * 0.4, 0, hd.v.y * 0.4);
+			crateBody.angularVelocity.set(0, 0, 0);
+			if (quick) flash("Grab an edge and drag up to pour");
 		} else {
 			world.removeConstraint(hd.c);
 			world.removeBody(hd.hand);
-			hd.it.body!.linearDamping = 0.08; hd.it.body!.angularDamping = 0.12;
+			hd.it.body!.linearDamping = 0.22; hd.it.body!.angularDamping = 0.55;
 			if (quick) toggle(hd.it);
 		}
 	};
-	canvas.addEventListener("pointerup", release);
-	canvas.addEventListener("pointercancel", release);
+	canvas.addEventListener("pointerup", releasePointer);
+	canvas.addEventListener("pointercancel", releasePointer);
 	canvas.addEventListener("keydown", (e) => {
 		if (e.key !== "Enter" && e.key !== " ") return;
 		e.preventDefault();
-		eject(3, new THREE.Vector2(Math.random() - 0.5, 1), 0.8);
+		if (queue.length) pourOne(new THREE.Vector3(0, 0, 1));
 	});
 
-	// skakning = backen rör sig snabbt och tvärstannar eller vänder; skivorna fortsätter åt det hållet
-	function shakeCheck(now: number, v: THREE.Vector2) {
+	// riktigt snabb skakning (fram och tillbaka) slänger ut skivor
+	function shakeCheck(now: number) {
 		if (!hold || hold.kind !== "crate") return;
-		const speed = v.length(), peak = hold.peak.length();
+		const v = hold.v, speed = v.length(), peak = hold.peak.length();
 		if (speed > peak) { hold.peak.copy(v); return; }
 		const reversed = speed > 0.05 && v.dot(hold.peak) / (peak * speed) < -0.2;
-		if (peak > 0.7 && (speed < peak * 0.35 || reversed) && now - hold.lastEject > 140) {
-			eject(Math.min(4, Math.max(1, Math.round(peak * 0.9))), hold.peak.clone(), Math.min(2, peak / 1.5));
-			hold.lastEject = now;
+		if (peak > FLING_SPEED && (speed < peak * 0.3 || reversed) && now - hold.lastFling > 180 && queue.length) {
+			fling(hold.peak.clone(), Math.min(2, peak / FLING_SPEED));
+			hold.lastFling = now;
 			hold.peak.set(0, 0);
-		}
+		} else if (speed < peak * 0.3 || reversed) hold.peak.set(0, 0);
 	}
 
 	addEventListener("resize", fit);
@@ -447,57 +524,91 @@ export function startCrate(root: HTMLElement) {
 
 	// ---------- loopen ----------
 	const clock = new THREE.Clock();
-	const qTilt = new THREE.Quaternion(), axis = new THREE.Vector3();
-	let messShown = false;
+	const qHead = new THREE.Quaternion(), qTilt = new THREE.Quaternion(), qSway = new THREE.Quaternion(), qAll = new THREE.Quaternion();
+	const Y = new THREE.Vector3(0, 1, 0), axis = new THREE.Vector3();
+	let pourAcc = 0, messShown = false, last = 0;
 	function frame() {
 		const dt = Math.min(0.05, clock.getDelta());
 		const now = performance.now();
 		const t = now / 1000;
+		const ease = (r: number) => 1 - Math.pow(r, dt); // jämn utjämning oberoende av bildfrekvens
 
-		// backen: följer fingret, lyfts när man håller i den, lutar efter rörelsen
-		const held = hold?.kind === "crate";
-		const prev = cr.pos.clone();
-		cr.pos.lerp(cr.target, 1 - Math.pow(0.0004, dt));
-		cr.y += ((held ? LIFT : 0) - cr.y) * (1 - Math.pow(0.002, dt));
-		const vel = cr.pos.clone().sub(prev).divideScalar(Math.max(dt, 1e-3));
-		cr.vel.lerp(vel, 0.5);
-		// håller man still räknas det som ett tvärstopp
-		if (hold?.kind === "crate" && now - hold.lt > 50) { hold.v.set(0, 0); shakeCheck(now, hold.v); }
-		cr.shake = Math.min(1, cr.shake * Math.pow(0.05, dt) + (held ? cr.vel.length() * dt * 2 : 0));
-		cr.kick = Math.max(0, cr.kick - dt * 3.5);
-		const tx = THREE.MathUtils.clamp(cr.vel.x * 0.22, -0.45, 0.45) + cr.kickDir.x * Math.sin(cr.kick * Math.PI) * 0.5;
-		const tz = THREE.MathUtils.clamp(cr.vel.z * 0.22, -0.45, 0.45) + cr.kickDir.y * Math.sin(cr.kick * Math.PI) * 0.5;
-		cr.tilt.x += (tx - cr.tilt.x) * (1 - Math.pow(0.001, dt));
-		cr.tilt.y += (tz - cr.tilt.y) * (1 - Math.pow(0.001, dt));
-		const ang = Math.hypot(cr.tilt.x, cr.tilt.y);
-		if (ang > 1e-4) qTilt.setFromAxisAngle(axis.set(cr.tilt.y / ang, 0, -cr.tilt.x / ang), ang);
-		else qTilt.identity();
-		crate.position.set(cr.pos.x, cr.y, cr.pos.z);
-		crate.quaternion.copy(qTilt);
-		crateBody.velocity.set((cr.pos.x - crateBody.position.x) / Math.max(dt, 1e-3), (cr.y - crateBody.position.y) / Math.max(dt, 1e-3), (cr.pos.z - crateBody.position.z) / Math.max(dt, 1e-3));
-		crateBody.position.set(cr.pos.x, cr.y, cr.pos.z);
-		crateBody.quaternion.set(qTilt.x, qTilt.y, qTilt.z, qTilt.w);
+		if (hold?.kind === "crate") {
+			// håller man still räknas det som ett tvärstopp
+			if (now - hold.lt > 50) { hold.v.set(0, 0); shakeCheck(now); }
+			cr.pos.lerp(cr.target, ease(0.0006));
+			cr.y += (LIFT - cr.y) * ease(0.004);
+			cr.tilt += ((hold.lever ? hold.tilt : 0) - cr.tilt) * ease(0.02);
+			// lite gung efter rörelsen, som när man bär något tungt
+			cr.sway.x += (THREE.MathUtils.clamp(hold.v.x * 0.08, -0.18, 0.18) - cr.sway.x) * ease(0.01);
+			cr.sway.y += (THREE.MathUtils.clamp(hold.v.y * 0.08, -0.18, 0.18) - cr.sway.y) * ease(0.01);
 
-		for (const it of items) if (it.inCrate) placeInCrate(it, t, cr.shake);
+			qHead.setFromAxisAngle(Y, cr.heading);
+			// tippa runt axeln vinkelrätt mot hävarmen: kanten man håller i går upp
+			axis.set(-cr.lever.z, 0, cr.lever.x);
+			qTilt.setFromAxisAngle(axis, cr.tilt);
+			const sa = Math.hypot(cr.sway.x, cr.sway.y);
+			if (sa > 1e-4) qSway.setFromAxisAngle(axis.set(cr.sway.y / sa, 0, -cr.sway.x / sa), sa); else qSway.identity();
+			qAll.copy(qSway).multiply(qTilt).multiply(qHead);
+			// tippar man runt den motsatta kanten följer mitten med i en båge (så den inte svävar)
+			const pivot = new THREE.Vector3().copy(cr.lever).multiplyScalar(-(Math.abs(cr.lever.x) * w + Math.abs(cr.lever.z) * d) / 2);
+			const centre = pivot.clone().negate().applyQuaternion(qTilt).add(pivot);
+			const next = new THREE.Vector3(cr.pos.x + centre.x, cr.y + Math.max(0, centre.y), cr.pos.z + centre.z);
+			const inv = 1 / Math.max(dt, 1e-3);
+			crateBody.velocity.set((next.x - crateBody.position.x) * inv, (next.y - crateBody.position.y) * inv, (next.z - crateBody.position.z) * inv);
+			crateBody.position.set(next.x, next.y, next.z);
+			crateBody.quaternion.set(qAll.x, qAll.y, qAll.z, qAll.w);
+			crateBody.angularVelocity.set(0, 0, 0);
 
-		world.step(1 / 60, dt, 4);
+			// häll ut när backen lutar tillräckligt, fortare ju brantare
+			if (cr.tilt > POUR_FROM && queue.length) {
+				pourAcc += dt * (1.2 + ((cr.tilt - POUR_FROM) / (MAX_TILT - POUR_FROM)) * 7);
+				const down = cr.lever.clone().negate();
+				while (pourAcc >= 1 && queue.length) { pourAcc -= 1; pourOne(down); }
+			} else pourAcc = Math.min(pourAcc, 0.6);
+		} else {
+			cr.tilt *= 1 - ease(0.02);
+		}
+
+		// skivorna i backen lutar mer ju mer backen tippas
+		const lean = THREE.MathUtils.clamp(cr.tilt * 0.25, 0, 0.3) * (cr.lever.z !== 0 ? -Math.sign(cr.lever.z) : 0);
+		for (const it of items) if (it.inCrate) placeInCrate(it, lean);
+
+		// fysiken i små fasta steg; ritningen interpoleras så att inget hackar
+		world.step(1 / 120, dt, 10);
+
+		crate.position.set(crateBody.interpolatedPosition.x, crateBody.interpolatedPosition.y, crateBody.interpolatedPosition.z);
+		crate.quaternion.set(crateBody.interpolatedQuaternion.x, crateBody.interpolatedQuaternion.y, crateBody.interpolatedQuaternion.z, crateBody.interpolatedQuaternion.w);
+		// välter backen på egen hand rinner skivorna ut
+		const up = new THREE.Vector3(0, 1, 0).applyQuaternion(crate.quaternion);
+		if (!hold && up.y < 0.55 && queue.length && now - last > 140) {
+			last = now;
+			pourOne(new THREE.Vector3(up.x, 0, up.z).normalize());
+		}
 
 		for (const it of items) {
 			if (it.body) {
-				// en kort stund efter att skivan flugit ut börjar den krocka med backen
-				if (it.body.collisionFilterMask !== (G_FLOOR | G_REC | G_CRATE) && now - it.born > 650) it.body.collisionFilterMask = G_FLOOR | G_REC | G_CRATE;
-				it.group.position.set(it.body.position.x, it.body.position.y, it.body.position.z);
-				it.group.quaternion.set(it.body.quaternion.x, it.body.quaternion.y, it.body.quaternion.z, it.body.quaternion.w);
+				// när skivan är ute ur backen får den krocka med den igen
+				if (it.body.collisionFilterMask !== (G_FLOOR | G_REC | G_CRATE) && now - it.born > 500) it.body.collisionFilterMask = G_FLOOR | G_REC | G_CRATE;
+				const ip = it.body.interpolatedPosition, iq = it.body.interpolatedQuaternion;
+				it.group.position.set(ip.x, ip.y, ip.z);
+				it.group.quaternion.set(iq.x, iq.y, iq.z, iq.w);
 			}
 			// skivan som spelas glider ut ur omslaget och snurrar
 			const on = playing === it && !audio.paused;
-			it.out += ((on ? 1 : 0) - it.out) * (1 - Math.pow(0.02, dt));
+			it.out += ((on ? 1 : 0) - it.out) * ease(0.05);
 			if (on) it.spin += dt * 3.5;
 			it.disc.position.set(it.out * SLEEVE * 0.55, 0, 0);
 			it.disc.rotation.set(0, 0, it.spin);
 		}
 
-		if (emptyAt && !messShown && now - emptyAt > 1400) {
+		// kameran andas långsamt (nästan omärkligt) för att scenen ska kännas levande
+		if (!reduce) {
+			camera.position.set(camBase.x + Math.sin(t * 0.13) * 0.025, camBase.y + Math.sin(t * 0.09) * 0.012, camBase.z);
+			camera.lookAt(camTarget);
+		}
+
+		if (emptyAt && !messShown && now - emptyAt > 1600) {
 			messShown = true;
 			tips.mess.classList.add("is-on");
 			setTimeout(() => tips.explore.classList.add("is-on"), 1800);
