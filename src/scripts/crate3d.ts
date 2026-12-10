@@ -248,11 +248,11 @@ export async function startCrate(root: HTMLElement) {
 	const ARM_START = deck.armAngleFor(0.142), ARM_END = deck.armAngleFor(0.062);
 	const qFlat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
 	function placeDeck() {
-		// dator: till höger om backen. mobil: längst bak i mitten.
 		const wide = camera.aspect >= 1;
-		const x = wide ? Math.min(bounds.x - 0.3, 0.62) : 0;
-		const z = wide ? -0.1 : bounds.zFar + DECK.d / 2 + 0.03;
-		const ry = wide ? -0.32 : 0;
+		// dator: längst bak till höger. mobil: längst bak i mitten.
+		const z = bounds.zFar + DECK.d / 2 + (wide ? 0.06 : 0.03);
+		const x = wide ? xAt(z) - DECK.w / 2 - 0.08 : 0;
+		const ry = wide ? -0.22 : 0;
 		deck.group.position.set(x, 0, z);
 		deck.group.rotation.set(0, ry, 0);
 		deck.group.updateMatrixWorld(true);
@@ -277,7 +277,9 @@ export async function startCrate(root: HTMLElement) {
 
 	// ---------- kamera och gränser ----------
 	let W = 1, H = 1;
-	const bounds = { x: 1, zNear: 1, zFar: -1 };
+	// golvet är ett trapets som följer bildens kanter: smalare nära kameran, bredare längre bak
+	const bounds = { x: 1, xNear: 1, xFar: 1, zNear: 1, zFar: -1 };
+	const xAt = (z: number) => bounds.xNear + (bounds.xFar - bounds.xNear) * THREE.MathUtils.clamp((bounds.zNear - z) / (bounds.zNear - bounds.zFar), 0, 1);
 	const ray = new THREE.Raycaster();
 	const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 	const camBase = new THREE.Vector3(), camTarget = new THREE.Vector3();
@@ -305,8 +307,11 @@ export async function startCrate(root: HTMLElement) {
 		(scene.fog as THREE.Fog).far = dist * 2.1;
 
 		// osynliga väggar (och tak) runt det golv som syns i bild; bakkanten ligger framför texten
-		const near = hitFloor(1, -0.92), far = hitFloor(0, 0.3);
-		bounds.x = Math.max(0.35, (near?.x ?? 1) - SLEEVE * 0.42);
+		const farY = camera.aspect < 1 ? 0.3 : 0.4;
+		const near = hitFloor(1, -0.92), far = hitFloor(0.96, farY);
+		bounds.xNear = Math.max(0.35, (near?.x ?? 1) - SLEEVE * 0.42);
+		bounds.xFar = Math.max(bounds.xNear, (far?.x ?? 1) - SLEEVE * 0.42);
+		bounds.x = bounds.xFar;
 		bounds.zNear = (near?.z ?? 1) - 0.02;
 		bounds.zFar = (far?.z ?? -1.2) + 0.08;
 		for (const c of wallColliders) world.removeCollider(c, false);
@@ -319,11 +324,26 @@ export async function startCrate(root: HTMLElement) {
 					.setCollisionGroups(groups(G_FLOOR, G_REC | G_CRATE)),
 			);
 		const midZ = (bounds.zNear + bounds.zFar) / 2, halfZ = (bounds.zNear - bounds.zFar) / 2;
+		// snedställda sidoväggar längs bildens kanter
+		const side = (sx: number) => {
+			const ax = sx * bounds.xNear, az = bounds.zNear, bx = sx * bounds.xFar, bz = bounds.zFar;
+			const len = Math.hypot(bx - ax, bz - az), ang = Math.atan2(bx - ax, bz - az);
+			// normalen utåt (bort från mitten)
+			let nx = (bz - az) / len, nz = -(bx - ax) / len;
+			if (nx * sx < 0) { nx = -nx; nz = -nz; }
+			const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ang);
+			return world.createCollider(
+				RAPIER.ColliderDesc.cuboid(TW, HH, len / 2 + TW * 3)
+					.setTranslation((ax + bx) / 2 + nx * TW, HH, (az + bz) / 2 + nz * TW)
+					.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w })
+					.setFriction(0).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min).setRestitution(0)
+					.setCollisionGroups(groups(G_FLOOR, G_REC | G_CRATE)),
+			);
+		};
 		wallColliders = [
 			mk(bounds.x + TW * 2, HH, TW, 0, HH, bounds.zNear + TW),
 			mk(bounds.x + TW * 2, HH, TW, 0, HH, bounds.zFar - TW),
-			mk(TW, HH, halfZ + TW * 2, -bounds.x - TW, HH, midZ),
-			mk(TW, HH, halfZ + TW * 2, bounds.x + TW, HH, midZ),
+			side(-1), side(1),
 			mk(bounds.x + 1, 0.1, halfZ + 1, 0, 0.85, midZ), // tak
 		];
 		placeDeck();
@@ -568,8 +588,9 @@ export async function startCrate(root: HTMLElement) {
 			const f = hitFloor(n.x, n.y, LIFT);
 			if (!f) return;
 			cr.target.set(f.x + hold.off.x, 0, f.z + hold.off.z);
-			cr.target.x = THREE.MathUtils.clamp(cr.target.x, -bounds.x + w / 2, bounds.x - w / 2);
 			cr.target.z = THREE.MathUtils.clamp(cr.target.z, bounds.zFar + d / 2, bounds.zNear - d / 2);
+			const cx = xAt(cr.target.z + d / 2) - w / 2;
+			cr.target.x = THREE.MathUtils.clamp(cr.target.x, -cx, cx);
 			pushOffDeck(cr.target, w / 2 + 0.01, d / 2 + 0.01);
 			// hastighet (m/s) mätt på fingret, oberoende av bildfrekvensen
 			const now = performance.now(), dtm = Math.max(8, now - hold.lt) / 1000;
@@ -580,7 +601,7 @@ export async function startCrate(root: HTMLElement) {
 			const f = hitFloor(n.x, n.y, handY);
 			if (!f) return;
 			hold.target.set(
-				THREE.MathUtils.clamp(f.x, -bounds.x + 0.1, bounds.x - 0.1), handY,
+				THREE.MathUtils.clamp(f.x, -xAt(f.z) + 0.1, xAt(f.z) - 0.1), handY,
 				THREE.MathUtils.clamp(f.z, bounds.zFar + 0.1, bounds.zNear - 0.1),
 			);
 			// över skivspelaren lyfts omslaget över locket
