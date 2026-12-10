@@ -11,7 +11,7 @@ const boka = (t: string) => `/contact?service=${encodeURIComponent(t)}#form`;
 	<div class="px-5 md:px-10 mt-14 grid md:grid-cols-3 border-t border-paper/20">
 		{tjanster.map((t, i) => (
 			<article class="group flex flex-col gap-6 p-6 md:p-8 border-b md:border-b-0 md:border-r last:border-r-0 border-paper/20 hover:bg-paper hover:text-ink transition-colors duration-300" data-reveal style={`--d:${i * 120}ms`}>
-				<h3 class="display h-lg">{t.titel}</h3>
+				<h3 class="display text-[clamp(2rem,3.1vw,3.25rem)] leading-[.95]">{t.titel}</h3>
 				<p class="opacity-80 max-w-sm">{t.text}</p>
 				<p class="label mt-auto pt-6">{t.pris}</p>
 				<a href={boka(t.titel)} class="btn btn--accent w-full">Book {t.titel.toLowerCase()} <span class="arrow">→</span></a>
