@@ -3,6 +3,10 @@
 // Själva 3D-koden ligger i src/scripts/crate3d.ts.
 import { getImage } from "astro:assets";
 import { getBeats } from "../lib/beats";
+import { sociala } from "../data/sajt";
+
+// Köplänk: beatets egen Airbit-länk (kopLank) om den finns, annars Airbit-profilen
+const AIRBIT = sociala.find((s) => s.titel === "Airbit")?.lank ?? "/contact";
 
 // Hur många skivor lådan ska innehålla. Finns det färre riktiga beats fylls
 // lådan på med "Coming soon"-skivor (bara för testet, ta bort när katalogen växer).
@@ -27,12 +31,13 @@ const records = await Promise.all(
 			src: img?.src,
 			audio: b.ljud,
 			href: `/beats/${beat.id}`,
+			buy: b.kopLank ?? AIRBIT,
 			soon: false,
 		};
 	}),
 );
 for (let n = records.length + 1; records.length < MINST_ANTAL; n++) {
-	records.push({ title: `No. ${String(n).padStart(3, "0")}`, meta: "Coming soon", src: undefined, audio: undefined, href: "", soon: true });
+	records.push({ title: `No. ${String(n).padStart(3, "0")}`, meta: "Coming soon", src: undefined, audio: undefined, href: "", buy: undefined, soon: true });
 }
 ---
 
@@ -62,12 +67,12 @@ for (let n = records.length + 1; records.length < MINST_ANTAL; n++) {
 
 		<div class="crate-bar" data-bar hidden>
 			<div class="min-w-0">
-				<p class="display text-2xl md:text-3xl truncate" data-bar-title></p>
-				<p class="label text-dim" data-bar-meta></p>
+				<a class="display text-2xl md:text-3xl truncate block hover:text-accent transition-colors" data-bar-link data-bar-title></a>
+				<p class="label text-dim whitespace-nowrap" data-bar-meta></p>
 			</div>
 			<div class="flex gap-2 shrink-0">
 				<button type="button" class="btn !px-3 md:!px-4" data-bar-toggle>❚❚</button>
-				<a class="btn btn--solid !px-3 md:!px-4" data-bar-link>Beat <span class="arrow">→</span></a>
+				<a class="btn btn--accent !px-3 md:!px-5" data-bar-buy target="_blank" rel="noopener">License <span class="arrow">→</span></a>
 			</div>
 		</div>
 	</div>

@@ -6,15 +6,16 @@ import * as THREE from "three";
 import * as CANNON from "cannon-es";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
-type Rec = { title: string; meta: string; src?: string; audio?: string; href: string; soon: boolean };
+type Rec = { title: string; meta: string; src?: string; audio?: string; href: string; buy?: string; soon: boolean };
 
 // ---------- mått och känsla ----------
 const SLEEVE = 0.315; // ett LP-omslag är 31,5 cm
 const SLEEVE_T = 0.008;
 const CRATE = { w: 0.40, d: 0.36, h: 0.24, wall: 0.012 };
 const LIFT = 0.12; // så högt backen lyfts när man håller i den
-const MAX_TILT = THREE.MathUtils.degToRad(115); // så långt man kan tippa backen
-const POUR_FROM = THREE.MathUtils.degToRad(32); // vid den här lutningen börjar skivorna glida ut
+const MAX_TILT = THREE.MathUtils.degToRad(80); // så långt backen kan luta när man svingar den
+const POUR_FROM = THREE.MathUtils.degToRad(30); // vid den här lutningen börjar skivorna glida ut
+const TILT_PER_SPEED = 0.5; // radianer lutning per m/s: högre = lättare att hälla
 const FLING_SPEED = 2.2; // m/s: så snabbt man måste skaka för att skivorna ska flyga ut
 const ORANGE = "#f0651a";
 const COVERS = ["#d33a2c", "#e9e5dc", "#c9b48f", "#1d1d1d", "#2f4a3a", "#e8b33a", "#3b4a6b", "#ededeb", "#8e5a3c", "#5b5b5b"];
@@ -35,6 +36,7 @@ export function startCrate(root: HTMLElement) {
 	const barMeta = root.querySelector<HTMLElement>("[data-bar-meta]")!;
 	const barToggle = root.querySelector<HTMLButtonElement>("[data-bar-toggle]")!;
 	const barLink = root.querySelector<HTMLAnchorElement>("[data-bar-link]")!;
+	const barBuy = root.querySelector<HTMLAnchorElement>("[data-bar-buy]")!;
 	const mobile = matchMedia("(pointer: coarse)").matches;
 	const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -104,6 +106,8 @@ export function startCrate(root: HTMLElement) {
 	floorBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
 	world.addBody(floorBody);
 	let wallBodies: CANNON.Body[] = [];
+	const recMat = new CANNON.Material("rec"), wallMat = new CANNON.Material("wall");
+	world.addContactMaterial(new CANNON.ContactMaterial(recMat, wallMat, { friction: 0, restitution: 0 }));
 
 	// ---------- plastbacken ----------
 	const crate = new THREE.Group();
@@ -147,10 +151,10 @@ export function startCrate(root: HTMLElement) {
 	label.castShadow = false;
 
 	// Backens fysik-kropp: styrs av handen när man håller i den, annars står den på golvet (eller på skivorna)
-	const CRATE_MASS = 1.4;
+	const CRATE_MASS = 0.7;
 	const crateBody = new CANNON.Body({
 		mass: CRATE_MASS, collisionFilterGroup: G_CRATE, collisionFilterMask: G_FLOOR | G_REC,
-		linearDamping: 0.2, angularDamping: 0.5, sleepSpeedLimit: 0.08, sleepTimeLimit: 0.4, allowSleep: true,
+		linearDamping: 0.2, angularDamping: 0.5, sleepSpeedLimit: 0.25, sleepTimeLimit: 0.3, allowSleep: true,
 	});
 	const T = 0.014; // väggarna är lite tjockare i fysiken så att inget smiter igenom
 	crateBody.addShape(new CANNON.Box(new CANNON.Vec3(w / 2, T, d / 2)), new CANNON.Vec3(0, T, 0));
@@ -261,14 +265,14 @@ export function startCrate(root: HTMLElement) {
 		(scene.fog as THREE.Fog).far = dist * 2.1;
 
 		// osynliga väggar runt det golv som syns i bild
-		const near = hitFloor(1, -0.92), far = hitFloor(0, 0.62);
+		const near = hitFloor(1, -0.92), far = hitFloor(0, 0.3); // bakkanten ligger under texten, så inget hamnar bakom den
 		bounds.x = Math.max(0.35, (near?.x ?? 1) - SLEEVE * 0.42); // så att hela omslaget syns även vid kanten
 		bounds.zNear = (near?.z ?? 1) - 0.02;
 		bounds.zFar = (far?.z ?? -1.2) + 0.08;
 		for (const b of wallBodies) world.removeBody(b);
-		const TW = 0.5, HH = 0.012; // låga kanter: skivorna stannar, men inget står och lutar mot en osynlig vägg
+		const TW = 0.5, HH = 0.8; // höga osynliga väggar (utan friktion, så att inget kan stå och luta mot dem)
 		const mk = (hx: number, hz: number, x: number, z: number) => {
-			const b = new CANNON.Body({ type: CANNON.Body.STATIC, shape: new CANNON.Box(new CANNON.Vec3(hx, HH, hz)), collisionFilterGroup: G_FLOOR });
+			const b = new CANNON.Body({ type: CANNON.Body.STATIC, shape: new CANNON.Box(new CANNON.Vec3(hx, HH, hz)), material: wallMat, collisionFilterGroup: G_FLOOR });
 			b.position.set(x, HH, z);
 			world.addBody(b);
 			return b;
@@ -280,6 +284,11 @@ export function startCrate(root: HTMLElement) {
 			mk(TW, halfZ + TW * 2, -bounds.x - TW, midZ),
 			mk(TW, halfZ + TW * 2, bounds.x + TW, midZ),
 		];
+		// tak, så att inget kan flyga upp ur bild
+		const roof = new CANNON.Body({ type: CANNON.Body.STATIC, shape: new CANNON.Box(new CANNON.Vec3(bounds.x + 1, 0.1, halfZ + 1)), material: wallMat, collisionFilterGroup: G_FLOOR });
+		roof.position.set(0, 0.75, midZ);
+		world.addBody(roof);
+		wallBodies.push(roof);
 		if (tips.start.classList.contains("is-on")) placeStartTip();
 	}
 
@@ -308,6 +317,7 @@ export function startCrate(root: HTMLElement) {
 		barTitle.textContent = it.title;
 		barMeta.textContent = it.meta;
 		barLink.href = it.href;
+		barBuy.href = it.buy ?? it.href;
 		bar.hidden = false;
 		syncBar();
 	}
@@ -325,16 +335,16 @@ export function startCrate(root: HTMLElement) {
 	// ---------- skivor lämnar backen ----------
 	let emptyAt = 0;
 	// fysiken är lite tjockare än omslaget så att staplar ligger still
-	const recShape = new CANNON.Box(new CANNON.Vec3(SLEEVE / 2, SLEEVE / 2, 0.007));
+	const recShape = new CANNON.Box(new CANNON.Vec3(SLEEVE / 2, SLEEVE / 2, 0.008));
 	const tmpV = new THREE.Vector3(), tmpQ = new THREE.Quaternion();
 	/** Skapar en fysik-skiva av en skiva som står i backen. */
 	function release(it: Item, pos: THREE.Vector3, vel: THREE.Vector3, spin: number) {
 		it.inCrate = false;
 		scene.attach(it.group);
 		const body = new CANNON.Body({
-			mass: 0.2, shape: recShape, linearDamping: 0.22, angularDamping: 0.55,
+			mass: 0.25, shape: recShape, material: recMat, linearDamping: 0.25, angularDamping: 0.6,
 			collisionFilterGroup: G_REC, collisionFilterMask: G_FLOOR | G_REC, // krockar med backen först när den är ute
-			sleepSpeedLimit: 0.12, sleepTimeLimit: 0.35, allowSleep: true,
+			sleepSpeedLimit: 0.25, sleepTimeLimit: 0.25, allowSleep: true,
 		});
 		body.position.set(pos.x, pos.y, pos.z);
 		it.group.getWorldQuaternion(tmpQ);
@@ -393,13 +403,13 @@ export function startCrate(root: HTMLElement) {
 	// Backen: tar man i kanten och drar uppåt tippas den (och häller). Tar man mitt på flyttas den.
 	type CrateHold = {
 		kind: "crate"; id: number; t: number; sx: number; sy: number; moved: boolean;
-		off: THREE.Vector3; lever: THREE.Vector3 | null; tilt: number; heading: number;
+		off: THREE.Vector3; heading: number;
 		v: THREE.Vector2; peak: THREE.Vector2; last: THREE.Vector3; lt: number; lastFling: number;
 	};
 	type RecHold = { kind: "rec"; id: number; it: Item; c: CANNON.PointToPointConstraint; hand: CANNON.Body; t: number; sx: number; sy: number; moved: boolean };
 	let hold: CrateHold | RecHold | null = null;
 	const handY = 0.14;
-	const cr = { target: new THREE.Vector3(0, 0, 0.02), pos: new THREE.Vector3(0, 0, 0.02), y: 0, tilt: 0, lever: new THREE.Vector3(0, 0, 1), sway: new THREE.Vector2(), heading: 0 };
+	const cr = { target: new THREE.Vector3(0, 0, 0.02), pos: new THREE.Vector3(0, 0, 0.02), y: 0, lean: new THREE.Vector2(), heading: 0 };
 
 	canvas.addEventListener("pointerdown", (e) => {
 		const p = pick(e);
@@ -408,13 +418,6 @@ export function startCrate(root: HTMLElement) {
 		canvas.setPointerCapture(e.pointerId);
 		const now = performance.now();
 		if (p.kind === "crate") {
-			// var på backen tog man tag? (i backens egna koordinater, -1..1)
-			const local = crate.worldToLocal(p.point.clone());
-			const gx = local.x / (w / 2), gz = local.z / (d / 2);
-			let lever: THREE.Vector3 | null = null;
-			if (Math.max(Math.abs(gx), Math.abs(gz)) > 0.55) lever = Math.abs(gx) > Math.abs(gz) ? new THREE.Vector3(Math.sign(gx), 0, 0) : new THREE.Vector3(0, 0, Math.sign(gz));
-			// hävarmen i världen (backen kan ha vridits)
-			if (lever) lever.applyQuaternion(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), cr.heading));
 			const f = hitFloor(ndc(e).x, ndc(e).y, LIFT) ?? new THREE.Vector3();
 			// börja från där backen står nu (den kan ha vält eller knuffats)
 			cr.pos.set(crateBody.position.x, 0, crateBody.position.z);
@@ -425,10 +428,9 @@ export function startCrate(root: HTMLElement) {
 			setCrateHeld(true);
 			hold = {
 				kind: "crate", id: e.pointerId, t: now, sx: e.clientX, sy: e.clientY, moved: false,
-				off: cr.target.clone().sub(f).setY(0), lever, tilt: 0, heading: cr.heading,
+				off: cr.target.clone().sub(f).setY(0), heading: cr.heading,
 				v: new THREE.Vector2(), peak: new THREE.Vector2(), last: f.clone(), lt: now, lastFling: 0,
 			};
-			if (lever) cr.lever.copy(lever);
 			canvas.style.cursor = "grabbing";
 		} else {
 			const b = p.it.body!;
@@ -455,13 +457,7 @@ export function startCrate(root: HTMLElement) {
 		if (hold.kind === "crate") {
 			const f = hitFloor(n.x, n.y, LIFT);
 			if (!f) return;
-			if (hold.lever) {
-				// dra uppåt = lyft kanten man håller i (backen står kvar på samma ställe)
-				const up = (hold.sy - e.clientY) / (H * 0.32);
-				hold.tilt = THREE.MathUtils.clamp(up, 0, 1) * MAX_TILT;
-			} else {
-				cr.target.set(f.x + hold.off.x, 0, f.z + hold.off.z);
-			}
+			cr.target.set(f.x + hold.off.x, 0, f.z + hold.off.z);
 			cr.target.x = THREE.MathUtils.clamp(cr.target.x, -bounds.x + w / 2, bounds.x - w / 2);
 			cr.target.z = THREE.MathUtils.clamp(cr.target.z, bounds.zFar + d / 2, bounds.zNear - d / 2);
 			// hastighet (m/s) mätt på fingret, oberoende av bildfrekvensen
@@ -489,7 +485,7 @@ export function startCrate(root: HTMLElement) {
 			setCrateHeld(false);
 			crateBody.velocity.set(hd.v.x * 0.4, 0, hd.v.y * 0.4);
 			crateBody.angularVelocity.set(0, 0, 0);
-			if (quick) flash("Grab an edge and drag up to pour");
+			if (quick) flash("Swing the crate to pour the records out");
 		} else {
 			world.removeConstraint(hd.c);
 			world.removeBody(hd.hand);
@@ -524,7 +520,7 @@ export function startCrate(root: HTMLElement) {
 
 	// ---------- loopen ----------
 	const clock = new THREE.Clock();
-	const qHead = new THREE.Quaternion(), qTilt = new THREE.Quaternion(), qSway = new THREE.Quaternion(), qAll = new THREE.Quaternion();
+	const qHead = new THREE.Quaternion(), qTilt = new THREE.Quaternion(), qAll = new THREE.Quaternion();
 	const Y = new THREE.Vector3(0, 1, 0), axis = new THREE.Vector3();
 	let pourAcc = 0, messShown = false, last = 0;
 	function frame() {
@@ -536,49 +532,45 @@ export function startCrate(root: HTMLElement) {
 		if (hold?.kind === "crate") {
 			// håller man still räknas det som ett tvärstopp
 			if (now - hold.lt > 50) { hold.v.set(0, 0); shakeCheck(now); }
-			cr.pos.lerp(cr.target, ease(0.0006));
+			// backen följer handen dit man drar den
+			cr.pos.lerp(cr.target, ease(0.0004));
 			cr.y += (LIFT - cr.y) * ease(0.004);
-			cr.tilt += ((hold.lever ? hold.tilt : 0) - cr.tilt) * ease(0.02);
-			// lite gung efter rörelsen, som när man bär något tungt
-			cr.sway.x += (THREE.MathUtils.clamp(hold.v.x * 0.08, -0.18, 0.18) - cr.sway.x) * ease(0.01);
-			cr.sway.y += (THREE.MathUtils.clamp(hold.v.y * 0.08, -0.18, 0.18) - cr.sway.y) * ease(0.01);
-
+			// den lutar åt det håll man svingar den (framkanten sjunker), som ett tungt föremål
+			const sp = hold.v.length();
+			const want = sp > 1e-3 ? hold.v.clone().multiplyScalar(Math.min(MAX_TILT, sp * TILT_PER_SPEED) / sp) : new THREE.Vector2();
+			cr.lean.lerp(want, ease(0.001));
+		} else {
+			cr.lean.multiplyScalar(1 - ease(0.02));
+		}
+		const leanAng = cr.lean.length();
+		if (hold?.kind === "crate") {
 			qHead.setFromAxisAngle(Y, cr.heading);
-			// tippa runt axeln vinkelrätt mot hävarmen: kanten man håller i går upp
-			axis.set(-cr.lever.z, 0, cr.lever.x);
-			qTilt.setFromAxisAngle(axis, cr.tilt);
-			const sa = Math.hypot(cr.sway.x, cr.sway.y);
-			if (sa > 1e-4) qSway.setFromAxisAngle(axis.set(cr.sway.y / sa, 0, -cr.sway.x / sa), sa); else qSway.identity();
-			qAll.copy(qSway).multiply(qTilt).multiply(qHead);
-			// tippar man runt den motsatta kanten följer mitten med i en båge (så den inte svävar)
-			const pivot = new THREE.Vector3().copy(cr.lever).multiplyScalar(-(Math.abs(cr.lever.x) * w + Math.abs(cr.lever.z) * d) / 2);
-			const centre = pivot.clone().negate().applyQuaternion(qTilt).add(pivot);
-			const next = new THREE.Vector3(cr.pos.x + centre.x, cr.y + Math.max(0, centre.y), cr.pos.z + centre.z);
+			if (leanAng > 1e-4) qTilt.setFromAxisAngle(axis.set(cr.lean.y / leanAng, 0, -cr.lean.x / leanAng), leanAng); else qTilt.identity();
+			qAll.copy(qTilt).multiply(qHead);
+			const next = new THREE.Vector3(cr.pos.x, cr.y + Math.sin(leanAng) * d * 0.35, cr.pos.z);
 			const inv = 1 / Math.max(dt, 1e-3);
 			crateBody.velocity.set((next.x - crateBody.position.x) * inv, (next.y - crateBody.position.y) * inv, (next.z - crateBody.position.z) * inv);
 			crateBody.position.set(next.x, next.y, next.z);
 			crateBody.quaternion.set(qAll.x, qAll.y, qAll.z, qAll.w);
 			crateBody.angularVelocity.set(0, 0, 0);
 
-			// häll ut när backen lutar tillräckligt, fortare ju brantare
-			if (cr.tilt > POUR_FROM && queue.length) {
-				pourAcc += dt * (1.2 + ((cr.tilt - POUR_FROM) / (MAX_TILT - POUR_FROM)) * 7);
-				const down = cr.lever.clone().negate();
+			// lutar backen tillräckligt glider skivorna ut över framkanten, fortare ju brantare
+			if (leanAng > POUR_FROM && queue.length) {
+				pourAcc += dt * (2 + ((leanAng - POUR_FROM) / (MAX_TILT - POUR_FROM)) * 8);
+				const down = new THREE.Vector3(cr.lean.x, 0, cr.lean.y).normalize();
 				while (pourAcc >= 1 && queue.length) { pourAcc -= 1; pourOne(down); }
 			} else pourAcc = Math.min(pourAcc, 0.6);
-		} else {
-			cr.tilt *= 1 - ease(0.02);
 		}
 
-		// skivorna i backen lutar mer ju mer backen tippas
-		const lean = THREE.MathUtils.clamp(cr.tilt * 0.25, 0, 0.3) * (cr.lever.z !== 0 ? -Math.sign(cr.lever.z) : 0);
-		for (const it of items) if (it.inCrate) placeInCrate(it, lean);
+		// skivorna i backen lutar lite med
+		for (const it of items) if (it.inCrate) placeInCrate(it, THREE.MathUtils.clamp(-cr.lean.y * 0.3, -0.15, 0.15));
 
 		// fysiken i små fasta steg; ritningen interpoleras så att inget hackar
 		world.step(1 / 120, dt, 10);
 
 		crate.position.set(crateBody.interpolatedPosition.x, crateBody.interpolatedPosition.y, crateBody.interpolatedPosition.z);
 		crate.quaternion.set(crateBody.interpolatedQuaternion.x, crateBody.interpolatedQuaternion.y, crateBody.interpolatedQuaternion.z, crateBody.interpolatedQuaternion.w);
+		if (crateBody.position.y < -0.1 || Math.abs(crateBody.position.x) > bounds.x + 0.3) { crateBody.position.set(0, 0.3, 0); crateBody.velocity.set(0, 0, 0); }
 		// välter backen på egen hand rinner skivorna ut
 		const up = new THREE.Vector3(0, 1, 0).applyQuaternion(crate.quaternion);
 		if (!hold && up.y < 0.55 && queue.length && now - last > 140) {
@@ -591,8 +583,28 @@ export function startCrate(root: HTMLElement) {
 				// när skivan är ute ur backen får den krocka med den igen
 				if (it.body.collisionFilterMask !== (G_FLOOR | G_REC | G_CRATE) && now - it.born > 500) it.body.collisionFilterMask = G_FLOOR | G_REC | G_CRATE;
 				const ip = it.body.interpolatedPosition, iq = it.body.interpolatedQuaternion;
-				it.group.position.set(ip.x, ip.y, ip.z);
-				it.group.quaternion.set(iq.x, iq.y, iq.z, iq.w);
+				// nästan stilla skivor ritas med lite utjämning, så att små darrningar i fysiken inte syns
+				const slow = it.body.sleepState === CANNON.Body.SLEEPING || it.body.velocity.length() < 0.08;
+				const k = slow ? ease(0.002) : 1;
+				it.group.position.lerp(tmpV.set(ip.x, ip.y, ip.z), k);
+				it.group.quaternion.slerp(tmpQ.set(iq.x, iq.y, iq.z, iq.w), k);
+				// en skiva som blivit stående på kanten (mot en vägg eller backen) får en liten knuff så att den lägger sig
+				if (hold?.kind !== "rec" || hold.it !== it) {
+					const nrm = tmpV.set(0, 0, 1).applyQuaternion(tmpQ.set(it.body.quaternion.x, it.body.quaternion.y, it.body.quaternion.z, it.body.quaternion.w));
+					if (Math.abs(nrm.y) < 0.6 && it.body.velocity.length() < 0.05 && it.body.position.y < SLEEVE * 0.6 && now - it.born > 1500) {
+						const out = new THREE.Vector3(nrm.x, 0, nrm.z).normalize();
+						// knuffa mot mitten av golvet
+						if (out.x * -it.body.position.x + out.z * ((bounds.zNear + bounds.zFar) / 2 - it.body.position.z) < 0) out.negate();
+						it.body.wakeUp();
+						it.body.applyImpulse(new CANNON.Vec3(out.x * 0.05, 0, out.z * 0.05), new CANNON.Vec3(0, SLEEVE * 0.4, 0)); // punkten är relativ till skivans mitt
+						it.born = now - 600; // vänta en stund innan nästa knuff
+					}
+				}
+				// säkerhetsnät: hamnar en skiva utanför golvet läggs den tillbaka
+				if (Math.abs(it.body.position.x) > bounds.x + 0.3 || it.body.position.z > bounds.zNear + 0.3 || it.body.position.z < bounds.zFar - 0.3 || it.body.position.y < -0.1) {
+					it.body.position.set(THREE.MathUtils.clamp(it.body.position.x, -bounds.x + 0.2, bounds.x - 0.2), 0.3, THREE.MathUtils.clamp(it.body.position.z, bounds.zFar + 0.2, bounds.zNear - 0.2));
+					it.body.velocity.set(0, 0, 0);
+				}
 			}
 			// skivan som spelas glider ut ur omslaget och snurrar
 			const on = playing === it && !audio.paused;
