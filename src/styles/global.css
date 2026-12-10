@@ -11,13 +11,21 @@
     --color-dim: #8a8a88;
     --color-accent: #d33a2c;
     --font-mono: "JetBrains Mono", ui-monospace, monospace;
-    --font-display: "Anton", Impact, "Arial Black", sans-serif;
+    --font-display: "Comico", "Anton", Impact, sans-serif;
+    --font-brand: "Anton", Impact, "Arial Black", sans-serif;
     --font-sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
 }
 
 html { background: var(--color-ink); color: var(--color-paper); }
 body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 ::selection { background: var(--color-accent); color: white; }
+
+/* Rubriktypsnitt: Comico (Frode Helland / Indian Type Foundry, fontshare.com) */
+@font-face {
+    font-family: "Comico";
+    src: url("/fonts/Comico-Regular.woff2") format("woff2"), url("/fonts/Comico-Regular.woff") format("woff");
+    font-weight: 400; font-style: normal; font-display: swap;
+}
 
 /* ---------- VINYLEN ---------- */
 .vinyl-stage { position: relative; }
@@ -103,6 +111,7 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 @media (max-width: 767px) { .shelf { scroll-padding-inline: 1.5rem; padding-inline: 1.5rem; } }
 
 /* ---------- TYPOGRAFI (brutalistisk) ---------- */
+.display--brand { font-family: var(--font-brand) !important; }  /* namnet "Theodore Bain" behåller Anton */
 .display { font-family: var(--font-display); text-transform: uppercase; line-height: .86; letter-spacing: -.01em; font-weight: 400; }
 .h-mega { font-size: clamp(4.5rem, 17vw, 20rem); }
 .h-xl   { font-size: clamp(3.5rem, 11vw, 12rem); }

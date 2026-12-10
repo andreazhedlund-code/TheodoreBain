@@ -18,7 +18,7 @@ import { namn, meny, sociala } from "../data/sajt";
 			<ul class="flex flex-col gap-2">{sociala.map((l) => <li><a href={l.lank} target="_blank" rel="noopener" class="hover:text-accent transition-colors">{l.titel} ↗</a></li>)}</ul>
 		</div>
 	</div>
-	<p class="display mt-20 leading-[.8] text-[17vw] whitespace-nowrap overflow-hidden" aria-hidden="true">{namn}</p>
+	<p class="display display--brand mt-20 leading-[.8] text-[17vw] whitespace-nowrap overflow-hidden" aria-hidden="true">{namn}</p>
 	<div class="label text-dim flex justify-between mt-6">
 		<span>© {new Date().getFullYear()} {namn}</span>
 		<a href="#top" class="hover:text-paper">Back to top ↑</a>
