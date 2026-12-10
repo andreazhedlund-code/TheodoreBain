@@ -11,8 +11,9 @@
     --color-dim: #8a8a88;
     --color-accent: #d33a2c;
     --font-mono: "JetBrains Mono", ui-monospace, monospace;
-    --font-display: "Comico", "Anton", Impact, sans-serif;
+    --font-display: "Anton", Impact, "Arial Black", sans-serif;
     --font-brand: "Anton", Impact, "Arial Black", sans-serif;
+    --font-comico: "Comico", "Anton", Impact, sans-serif;
     --font-sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
 }
 
@@ -112,6 +113,7 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 
 /* ---------- TYPOGRAFI (brutalistisk) ---------- */
 .display--brand { font-family: var(--font-brand) !important; }  /* namnet "Theodore Bain" behåller Anton */
+.display--comico { font-family: var(--font-comico) !important; } /* bara de stora sektionsrubrikerna */
 .display { font-family: var(--font-display); text-transform: uppercase; line-height: .86; letter-spacing: -.01em; font-weight: 400; }
 .h-mega { font-size: clamp(4.5rem, 17vw, 20rem); }
 .h-xl   { font-size: clamp(3.5rem, 11vw, 12rem); }

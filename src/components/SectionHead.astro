@@ -10,5 +10,5 @@ const { nr, titel, under, lank } = Astro.props;
 		{under && <span class="hidden md:block">{under}</span>}
 		{lank ? <a href={lank.href} class="text-paper hover:text-accent transition-colors">{lank.titel} →</a> : <span></span>}
 	</div>
-	<h2 class="display h-xl mt-4" data-reveal style="--d:80ms">{titel}</h2>
+	<h2 class="display display--comico h-xl mt-4" data-reveal style="--d:80ms">{titel}</h2>
 </div>
