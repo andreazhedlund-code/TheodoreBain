@@ -6,6 +6,7 @@ import * as THREE from "three";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { buildDeck, DECK, PLATTER_TOP } from "./deck3d";
 
 type Rec = { title: string; meta: string; src?: string; audio?: string; href: string; buy?: string; soon: boolean };
 
@@ -25,6 +26,9 @@ const COVERS = ["#d33a2c", "#e9e5dc", "#c9b48f", "#1d1d1d", "#2f4a3a", "#e8b33a"
 // kollisionsgrupper: (vilken grupp man är i << 16) | (vilka grupper man krockar med)
 const G_FLOOR = 1, G_REC = 2, G_CRATE = 4;
 const groups = (member: number, filter: number) => (member << 16) | filter;
+const tmpV2 = new THREE.Vector3();
+
+const DECK_H = 0.088 + 0.1; // platta + lock
 
 export async function startCrate(root: HTMLElement) {
 	await RAPIER.init();
@@ -230,6 +234,47 @@ export async function startCrate(root: HTMLElement) {
 	items.forEach((it) => placeInCrate(it, 0));
 	for (const m of crate.children) if (m.userData.crate) pickables.push(m);
 
+	// ---------- skivspelaren ----------
+	const deck = buildDeck();
+	scene.add(deck.group);
+	pickables.push(...deck.pickables);
+	const deckBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+	// en låda för plattan med stängt lock (skivor kan landa ovanpå)
+	world.createCollider(
+		RAPIER.ColliderDesc.cuboid(DECK.w / 2, (DECK_H) / 2, DECK.d / 2).setTranslation(0, DECK_H / 2, 0)
+			.setFriction(0.3).setRestitution(0).setCollisionGroups(groups(G_FLOOR, G_REC | G_CRATE)),
+		deckBody,
+	);
+	const ARM_START = deck.armAngleFor(0.142), ARM_END = deck.armAngleFor(0.062);
+	const qFlat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
+	function placeDeck() {
+		// dator: till höger om backen. mobil: längst bak i mitten.
+		const wide = camera.aspect >= 1;
+		const x = wide ? Math.min(bounds.x - 0.3, 0.62) : 0;
+		const z = wide ? -0.1 : bounds.zFar + DECK.d / 2 + 0.03;
+		const ry = wide ? -0.32 : 0;
+		deck.group.position.set(x, 0, z);
+		deck.group.rotation.set(0, ry, 0);
+		deck.group.updateMatrixWorld(true);
+		const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0));
+		deckBody.setTranslation({ x, y: 0, z }, true);
+		deckBody.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }, true);
+	}
+	/** ligger punkten (x, z) över skivspelaren, med marginal m? */
+	function overDeck(p: THREE.Vector3, m = 0) {
+		const l = deck.group.worldToLocal(tmpV2.set(p.x, 0, p.z));
+		return Math.abs(l.x) < DECK.w / 2 + m && Math.abs(l.z) < DECK.d / 2 + m;
+	}
+	/** flyttar ut en punkt ur skivspelarens yta (backen ska inte kunna gå igenom den) */
+	function pushOffDeck(p: THREE.Vector3, mx: number, mz: number) {
+		const l = deck.group.worldToLocal(tmpV2.set(p.x, 0, p.z));
+		const ox = DECK.w / 2 + mx - Math.abs(l.x), oz = DECK.d / 2 + mz - Math.abs(l.z);
+		if (ox <= 0 || oz <= 0) return;
+		if (ox < oz) l.x += Math.sign(l.x || 1) * ox; else l.z += Math.sign(l.z || 1) * oz;
+		const w2 = deck.group.localToWorld(l);
+		p.x = w2.x; p.z = w2.z;
+	}
+
 	// ---------- kamera och gränser ----------
 	let W = 1, H = 1;
 	const bounds = { x: 1, zNear: 1, zFar: -1 };
@@ -281,6 +326,7 @@ export async function startCrate(root: HTMLElement) {
 			mk(TW, HH, halfZ + TW * 2, bounds.x + TW, HH, midZ),
 			mk(bounds.x + 1, 0.1, halfZ + 1, 0, 0.85, midZ), // tak
 		];
+		placeDeck();
 		if (tips.start.classList.contains("is-on")) placeStartTip();
 	}
 
@@ -296,17 +342,35 @@ export async function startCrate(root: HTMLElement) {
 	// ---------- ljud ----------
 	const audio = new Audio();
 	audio.preload = "none";
-	let playing: Item | null = null;
 	const syncBar = () => {
 		barToggle.textContent = audio.paused ? "▶" : "❚❚";
 		barToggle.setAttribute("aria-label", audio.paused ? "Play" : "Pause");
 	};
-	function toggle(it: Item) {
-		if (it.soon || !it.audio) { flash(`${it.title} · coming soon`); return; }
-		if (playing === it) { audio.paused ? audio.play() : audio.pause(); return; }
-		playing = it;
-		audio.src = it.audio;
-		audio.play().catch(() => {});
+	// Skivan läggs på tallriken: locket öppnas, en ev. gammal skiva åker tillbaka i sitt omslag,
+	// den nya flyger dit, armen svänger in och sänks ("drop the needle"), musiken startar och locket stängs.
+	let onDeck: Item | null = null;
+	let deckBusy = false, seq = 0;
+	const deckState = { lid: 0, swing: 0, lift: 0, spin: 0, angle: 0 };
+	type Tw = { k: keyof typeof deckState; from: number; to: number; t0: number; dur: number; done: () => void };
+	let tweens: Tw[] = [];
+	const tweenTo = (k: Tw["k"], to: number, dur: number) => new Promise<void>((done) => {
+		tweens = tweens.filter((t) => t.k !== k);
+		tweens.push({ k, from: deckState[k], to, t0: performance.now(), dur, done });
+	});
+	const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+	type Flight = { from: THREE.Vector3; fromQ: THREE.Quaternion; t0: number; dur: number; toDeck: boolean };
+	const flights = new Map<Item, Flight>();
+	function fly(it: Item, toDeck: boolean, dur: number) {
+		scene.attach(it.disc);
+		flights.set(it, { from: it.disc.position.clone(), fromQ: it.disc.quaternion.clone(), t0: performance.now(), dur, toDeck });
+	}
+	const platterPose = (p: THREE.Vector3, q: THREE.Quaternion) => {
+		p.set(DECK.platter.x, PLATTER_TOP + 0.0016, DECK.platter.z);
+		deck.group.localToWorld(p);
+		q.copy(deck.group.quaternion).multiply(tmpQ2.setFromAxisAngle(Y, -deckState.angle)).multiply(qFlat);
+	};
+	const tmpQ2 = new THREE.Quaternion();
+	function showBar(it: Item) {
 		barTitle.textContent = it.title;
 		barTitle.href = it.href;
 		barMeta.textContent = it.meta;
@@ -314,9 +378,54 @@ export async function startCrate(root: HTMLElement) {
 		bar.hidden = false;
 		syncBar();
 	}
+	async function playOnDeck(it: Item) {
+		if (it.soon || !it.audio) { flash(`${it.title} · coming soon`); return; }
+		if (onDeck === it && !deckBusy) { audio.paused ? audio.play().catch(() => {}) : audio.pause(); return; }
+		const my = ++seq;
+		deckBusy = true;
+		audio.pause();
+		clearLid();
+		const old = onDeck;
+		onDeck = it;
+		showBar(it);
+		await Promise.all([tweenTo("lid", 1, 650), tweenTo("swing", 0, 650)]);
+		if (my !== seq) return;
+		if (old && old !== it) fly(old, false, 700);
+		fly(it, true, 850);
+		await wait(900);
+		if (my !== seq) return;
+		audio.src = it.audio;
+		audio.load();
+		await tweenTo("swing", 1, 750);
+		if (my !== seq) return;
+		deckBusy = false; // armen sänks
+		await wait(380);
+		if (my !== seq) return;
+		audio.play().catch(() => {});
+		await wait(400);
+		if (my !== seq) return;
+		tweenTo("lid", 0, 900);
+	}
+	/** skivor som ligger på locket knuffas ner innan det öppnas */
+	function clearLid() {
+		for (const o of items) {
+			if (!o.body) continue;
+			const t = o.body.translation();
+			if (t.y > DECK_H * 0.7 && overDeck(tmpV.set(t.x, 0, t.z), 0.02)) {
+				const l = deck.group.worldToLocal(tmpV.set(t.x, 0, t.z));
+				const dir = new THREE.Vector3(l.x >= 0 ? 0.6 : -0.6, 0, 1).applyQuaternion(deck.group.quaternion);
+				o.body.setLinvel({ x: dir.x, y: 0.6, z: dir.z }, true);
+			}
+		}
+	}
+	audio.addEventListener("ended", () => { if (!deckBusy) tweenTo("swing", 0, 900); });
+	function deckTap() {
+		if (onDeck) { if (!deckBusy) { if (deckState.swing < 0.99) { audio.currentTime = 0; tweenTo("swing", 1, 700).then(() => audio.play().catch(() => {})); } else audio.paused ? audio.play().catch(() => {}) : audio.pause(); } }
+		else flash("Tap a record, or drag one onto the deck");
+	}
 	audio.addEventListener("play", syncBar);
 	audio.addEventListener("pause", syncBar);
-	barToggle.addEventListener("click", () => playing && toggle(playing));
+	barToggle.addEventListener("click", () => { if (onDeck) deckTap(); });
 	let toastTimer = 0;
 	function flash(msg: string) {
 		toast.textContent = msg;
@@ -395,6 +504,7 @@ export async function startCrate(root: HTMLElement) {
 		ray.setFromCamera(ndc(e), camera);
 		const hit = ray.intersectObjects(pickables, false)[0];
 		if (!hit) return null;
+		if (hit.object.userData.deck || (onDeck && hit.object === onDeck.disc)) return { kind: "deck" as const, point: hit.point };
 		if (hit.object.userData.crate) return { kind: "crate" as const, point: hit.point };
 		const it = items[hit.object.userData.rec as number];
 		if (it.inCrate) return { kind: "crate" as const, point: hit.point };
@@ -409,7 +519,8 @@ export async function startCrate(root: HTMLElement) {
 	};
 	// en skiva hålls i en mjuk fjäder mellan handen och punkten man tog tag i
 	type RecHold = { kind: "rec"; id: number; it: Item; local: THREE.Vector3; target: THREE.Vector3; t: number; sx: number; sy: number; moved: boolean };
-	let hold: CrateHold | RecHold | null = null;
+	type DeckHold = { kind: "deck"; id: number; t: number; sx: number; sy: number; moved: boolean };
+	let hold: CrateHold | RecHold | DeckHold | null = null;
 	const handY = 0.14;
 	const cr = { target: new THREE.Vector3(0, 0, 0.02), pos: new THREE.Vector3(0, 0, 0.02), y: 0, lean: new THREE.Vector2(), heading: 0 };
 
@@ -419,7 +530,9 @@ export async function startCrate(root: HTMLElement) {
 		e.preventDefault();
 		canvas.setPointerCapture(e.pointerId);
 		const now = performance.now();
-		if (p.kind === "crate") {
+		if (p.kind === "deck") {
+			hold = { kind: "deck", id: e.pointerId, t: now, sx: e.clientX, sy: e.clientY, moved: false };
+		} else if (p.kind === "crate") {
 			const f = hitFloor(ndc(e).x, ndc(e).y, LIFT) ?? new THREE.Vector3();
 			// börja från där backen står nu (den kan ha vält eller knuffats)
 			const t = crateBody.translation(), q = crateBody.rotation();
@@ -457,18 +570,21 @@ export async function startCrate(root: HTMLElement) {
 			cr.target.set(f.x + hold.off.x, 0, f.z + hold.off.z);
 			cr.target.x = THREE.MathUtils.clamp(cr.target.x, -bounds.x + w / 2, bounds.x - w / 2);
 			cr.target.z = THREE.MathUtils.clamp(cr.target.z, bounds.zFar + d / 2, bounds.zNear - d / 2);
+			pushOffDeck(cr.target, w / 2 + 0.01, d / 2 + 0.01);
 			// hastighet (m/s) mätt på fingret, oberoende av bildfrekvensen
 			const now = performance.now(), dtm = Math.max(8, now - hold.lt) / 1000;
 			hold.v.lerp(new THREE.Vector2((f.x - hold.last.x) / dtm, (f.z - hold.last.z) / dtm), 0.6);
 			hold.last.copy(f); hold.lt = now;
 			shakeCheck(now);
-		} else {
+		} else if (hold.kind === "rec") {
 			const f = hitFloor(n.x, n.y, handY);
 			if (!f) return;
 			hold.target.set(
 				THREE.MathUtils.clamp(f.x, -bounds.x + 0.1, bounds.x - 0.1), handY,
 				THREE.MathUtils.clamp(f.z, bounds.zFar + 0.1, bounds.zNear - 0.1),
 			);
+			// över skivspelaren lyfts omslaget över locket
+			if (overDeck(hold.target, 0.05)) hold.target.y = DECK_H + 0.12;
 		}
 	});
 	const releasePointer = (e: PointerEvent) => {
@@ -477,15 +593,24 @@ export async function startCrate(root: HTMLElement) {
 		hold = null;
 		canvas.style.cursor = "";
 		const quick = !hd.moved && performance.now() - hd.t < 350;
-		if (hd.kind === "crate") {
+		if (hd.kind === "deck") {
+			if (quick) deckTap();
+		} else if (hd.kind === "crate") {
 			// släpp: backen blir en vanlig sak som landar (på golvet eller på skivorna)
 			setCrateHeld(false);
 			crateBody.setLinvel({ x: hd.v.x * 0.4, y: 0, z: hd.v.y * 0.4 }, true);
 			if (quick) flash("Swing the crate to pour the records out");
 		} else {
 			hd.it.body!.setLinearDamping(0.3); hd.it.body!.setAngularDamping(0.8);
-			if (quick) toggle(hd.it);
-			else if (hd.moved) {
+			if (quick) playOnDeck(hd.it);
+			else if (hd.moved && overDeck(hd.target, 0.02)) {
+				// släppt över skivspelaren: skivan läggs på, omslaget glider ner framför
+				const b = hd.it.body!;
+				const dir = new THREE.Vector3(0, 0, 1).applyQuaternion(deck.group.quaternion);
+				b.setLinvel({ x: dir.x * 1.1, y: 0.4, z: dir.z * 1.1 }, true);
+				aimFace(hd.it, 0.9, 1400);
+				playOnDeck(hd.it);
+			} else if (hd.moved) {
 				// kastad skiva: landar troligen med framsidan upp. Ligger den på baksidan får den en liten lyft så den hinner vända.
 				const b = hd.it.body!, rq = b.rotation();
 				const faceY = tmpV.set(0, 0, 1).applyQuaternion(tmpQ.set(rq.x, rq.y, rq.z, rq.w)).y;
@@ -644,13 +769,44 @@ export async function startCrate(root: HTMLElement) {
 					it.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
 				}
 			}
-			// skivan som spelas glider ut ur omslaget och snurrar
-			const on = playing === it && !audio.paused;
-			it.out += ((on ? 1 : 0) - it.out) * ease(0.05);
-			if (on) it.spin += dt * 3.5;
-			it.disc.position.set(it.out * SLEEVE * 0.55, 0, 0);
-			it.disc.rotation.set(0, 0, it.spin);
+			// skivan på väg till eller från tallriken, eller på den
+			const fl = flights.get(it);
+			if (fl) {
+				const k = Math.min(1, (now - fl.t0) / fl.dur), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+				const tp = new THREE.Vector3(), tq = new THREE.Quaternion();
+				if (fl.toDeck) platterPose(tp, tq);
+				else { it.group.updateMatrixWorld(); it.group.getWorldPosition(tp); it.group.getWorldQuaternion(tq); }
+				it.disc.position.lerpVectors(fl.from, tp, e);
+				it.disc.position.y += Math.sin(Math.PI * e) * 0.16;
+				it.disc.quaternion.slerpQuaternions(fl.fromQ, tq, e);
+				if (k >= 1) {
+					flights.delete(it);
+					if (!fl.toDeck) { it.group.attach(it.disc); it.disc.position.set(0, 0, 0); it.disc.rotation.set(0, 0, 0); }
+				}
+			} else if (onDeck === it && it.disc.parent === scene) {
+				platterPose(it.disc.position, it.disc.quaternion);
+			}
 		}
+
+		// skivspelaren: lock, arm, tallrik och lampa
+		tweens = tweens.filter((tw) => {
+			const k = Math.min(1, (now - tw.t0) / tw.dur), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+			deckState[tw.k] = tw.from + (tw.to - tw.from) * e;
+			if (k >= 1) { tw.done(); return false; }
+			return true;
+		});
+		const playingNow = !!onDeck && !audio.paused;
+		// armen lyfts när den rör sig eller musiken är pausad, och vilar nere på armstödet
+		const liftTo = deckState.swing < 0.02 ? 0 : deckBusy || audio.paused || deckState.swing < 0.98 ? 1 : 0;
+		deckState.lift += (liftTo - deckState.lift) * ease(0.02);
+		deckState.spin += ((playingNow ? 3.49 : 0) - deckState.spin) * ease(playingNow ? 0.3 : 0.15);
+		deckState.angle += deckState.spin * dt;
+		const prog = audio.duration ? Math.min(1, audio.currentTime / audio.duration) : 0;
+		deck.armYaw.rotation.y = deckState.swing * (ARM_START + (ARM_END - ARM_START) * prog);
+		deck.armTilt.rotation.x = -deckState.lift * 0.075;
+		deck.lidHinge.rotation.x = -deckState.lid * 1.2;
+		deck.platter.rotation.y = -deckState.angle;
+		deck.led.emissiveIntensity += ((playingNow ? 2.2 : 0) - deck.led.emissiveIntensity) * ease(0.1);
 
 		// kameran andas långsamt (nästan omärkligt) för att scenen ska kännas levande
 		if (!reduce) {
