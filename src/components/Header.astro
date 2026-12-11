@@ -8,7 +8,14 @@ const aktiv = (lank: string) => lank !== "/" && !lank.includes("#") && path.star
 
 <header class="fixed top-0 inset-x-0 z-50 flex items-center justify-between px-5 md:px-10 py-5 pointer-events-none transition-[background,padding,border-color] duration-300 border-b border-transparent [&.is-scrolled]:bg-ink/85 [&.is-scrolled]:backdrop-blur-md [&.is-scrolled]:py-3 [&.is-scrolled]:border-paper/10" data-header>
 	<a href="/" class="pointer-events-auto block logo-press" aria-label={`${namn} – home`} data-logo-press>
-		{LOGO ? <img src={LOGO} alt={namn} width="1000" height="167" class="h-7 md:h-10 w-auto" draggable="false" data-logo-tilt /> : <span class="display display--brand text-2xl md:text-4xl leading-none block">{namn}</span>}
+		{LOGO ? (
+			<span class="logo3d" data-logo-tilt style={`--logo:url(${LOGO})`}>
+				<img src={LOGO} alt="" aria-hidden="true" class="logo3d__shadow" draggable="false" />
+				{[8, 7, 6, 5, 4, 3, 2, 1].map((i) => <img src={LOGO} alt="" aria-hidden="true" class="logo3d__depth" style={`--i:${i}`} draggable="false" />)}
+				<img src={LOGO} alt={namn} width="1000" height="167" class="logo3d__face h-7 md:h-10 w-auto" draggable="false" />
+				<span class="logo3d__sheen" aria-hidden="true"></span>
+			</span>
+		) : <span class="display display--brand text-2xl md:text-4xl leading-none block">{namn}</span>}
 	</a>
 
 	<nav class="pointer-events-auto hidden md:flex items-center gap-7">
@@ -38,36 +45,42 @@ const aktiv = (lank: string) => lank !== "/" && !lank.includes("#") && path.star
 </div>
 
 <script>
-	// Loggan: trycks ner där man håller, motsatt sida lyfts mot en, fjädrar mjukt tillbaka
+	// Loggan i 3D: lutar mot musen när man håller den över (sidan under musen trycks in,
+	// motsatta sidan kommer närmare), ljuset följer med och den fjädrar mjukt tillbaka.
 	const logoLink = document.querySelector<HTMLAnchorElement>("[data-logo-press]");
 	const logo = logoLink?.querySelector<HTMLElement>("[data-logo-tilt]");
 	if (logoLink && logo && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-		const MAX = 22; // max lutning i grader
-		let tx = 0, ty = 0, ts = 1; // mål
-		let x = 0, y = 0, s = 1;    // nu
-		let held = false, raf = 0, last = 0;
+		const MAX = 24; // max lutning i grader
+		let tx = 0, ty = 0, tp = 0; // mål: lutning x/y, tryck
+		let x = 0, y = 0, p = 0;    // nu
+		let over = false, raf = 0, last = 0;
 		const aim = (e: PointerEvent) => {
-			const r = logo.getBoundingClientRect();
+			const r = logoLink.getBoundingClientRect();
 			const dx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
 			const dy = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1));
-			// punkten man trycker på går bort från en, motsatta sidan kommer närmare
-			tx = -dy * MAX * 0.9; ty = dx * MAX; ts = 0.94;
+			tx = -dy * MAX * 0.8; ty = dx * MAX;
 		};
 		const loop = (now: number) => {
 			const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60; last = now;
-			const k = 1 - Math.pow(held ? 0.0005 : 0.012, dt); // snabbt in, mjukt tillbaka
-			x += (tx - x) * k; y += (ty - y) * k; s += (ts - s) * k;
-			logo.style.transform = `perspective(500px) rotateX(${x.toFixed(2)}deg) rotateY(${y.toFixed(2)}deg) scale(${s.toFixed(3)})`;
-			if (held || Math.abs(x) + Math.abs(y) + Math.abs(s - 1) > 0.01) raf = requestAnimationFrame(loop);
-			else { logo.style.transform = ""; raf = 0; last = 0; }
+			const k = 1 - Math.pow(over ? 0.002 : 0.02, dt); // följer snabbt, fjädrar mjukt tillbaka
+			x += (tx - x) * k; y += (ty - y) * k; p += (tp - p) * k;
+			logo.style.setProperty("--rx", `${x.toFixed(2)}deg`);
+			logo.style.setProperty("--ry", `${y.toFixed(2)}deg`);
+			logo.style.setProperty("--lx", (y / MAX).toFixed(3));  // -1..1, för ljus och skugga
+			logo.style.setProperty("--ly", (-x / MAX).toFixed(3));
+			logo.style.setProperty("--press", p.toFixed(3));
+			if (over || Math.abs(x) + Math.abs(y) + Math.abs(p) > 0.01) raf = requestAnimationFrame(loop);
+			else { raf = 0; last = 0; }
 		};
 		const start = () => { if (!raf) raf = requestAnimationFrame(loop); };
-		const release = () => { held = false; tx = 0; ty = 0; ts = 1; start(); };
-		logoLink.addEventListener("pointerdown", (e) => { held = true; logoLink.setPointerCapture(e.pointerId); aim(e); start(); });
-		logoLink.addEventListener("pointermove", (e) => { if (held) aim(e); });
-		logoLink.addEventListener("pointerup", release);
-		logoLink.addEventListener("pointercancel", release);
-		// På startsidan: skrolla mjukt upp istället för att ladda om sidan (så rörelsen syns)
+		const leave = () => { over = false; tx = 0; ty = 0; tp = 0; logo.classList.remove("is-over"); start(); };
+		logoLink.addEventListener("pointerenter", (e) => { over = true; logo.classList.add("is-over"); aim(e); start(); });
+		logoLink.addEventListener("pointermove", (e) => { over = true; aim(e); start(); });
+		logoLink.addEventListener("pointerleave", leave);
+		logoLink.addEventListener("pointerdown", (e) => { tp = 1; if (e.pointerType !== "mouse") { over = true; aim(e); start(); } });
+		logoLink.addEventListener("pointerup", (e) => { tp = 0; if (e.pointerType !== "mouse") leave(); });
+		logoLink.addEventListener("pointercancel", leave);
+		// På startsidan: skrolla mjukt upp istället för att ladda om sidan
 		logoLink.addEventListener("click", (e) => {
 			if (location.pathname === "/") { e.preventDefault(); scrollTo({ top: 0, behavior: "smooth" }); }
 		});
