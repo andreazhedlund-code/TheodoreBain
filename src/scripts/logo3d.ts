@@ -23,8 +23,9 @@ export async function startLogo3D(link: HTMLElement, img: HTMLImageElement, form
 	const shapes = data.paths.flatMap((p) => SVGLoader.createShapes(p));
 	const DEPTH = H * 0.16;
 	const geo = new THREE.ExtrudeGeometry(shapes, {
-		depth: DEPTH, curveSegments: 4,
-		bevelEnabled: true, bevelThickness: H * 0.03, bevelSize: H * 0.012, bevelSegments: 3,
+		depth: DEPTH, curveSegments: 10,
+		// mjuka, rundade kanter
+		bevelEnabled: true, bevelThickness: H * 0.05, bevelSize: H * 0.022, bevelSegments: 8,
 	});
 	// framsidans bild: UV = position i loggan (SVG-koordinater)
 	const pos = geo.attributes.position, uv = geo.attributes.uv;

@@ -63,7 +63,7 @@ export async function startCrate(root: HTMLElement) {
 
 	const scene = new THREE.Scene();
 	renderer.setClearColor(0x000000, 0); // ingen egen bakgrund, samma som resten av sidan
-	scene.fog = new THREE.Fog("#070707", 2, 5);
+	scene.fog = new THREE.Fog("#121212", 2, 5); // samma grå som bakgrunden
 	// mjuka reflexer i plasten och omslagen (ett neutralt "rum")
 	const pmrem = new THREE.PMREMGenerator(renderer);
 	scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
