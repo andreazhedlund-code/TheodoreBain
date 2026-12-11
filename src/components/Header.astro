@@ -1,14 +1,14 @@
 ---
 import { namn, meny } from "../data/sajt";
 // Loggan ligger i public/logo.webp. Sätt LOGO = null för att visa namnet som text igen.
-const LOGO: string | null = "/logo.webp";
+const LOGO: string | null = "/logo-2.webp"; // logo.webp = den första (snirkliga) varianten
 const path = Astro.url.pathname;
 const aktiv = (lank: string) => lank !== "/" && !lank.includes("#") && path.startsWith(lank);
 ---
 
 <header class="fixed top-0 inset-x-0 z-50 flex items-center justify-between px-5 md:px-10 py-5 pointer-events-none transition-[background,padding,border-color] duration-300 border-b border-transparent [&.is-scrolled]:bg-ink/85 [&.is-scrolled]:backdrop-blur-md [&.is-scrolled]:py-3 [&.is-scrolled]:border-paper/10" data-header>
 	<a href="/" class="pointer-events-auto block" aria-label={`${namn} – home`}>
-		{LOGO ? <img src={LOGO} alt={namn} width="1000" height="157" class="h-7 md:h-10 w-auto" /> : <span class="display display--brand text-2xl md:text-4xl leading-none block">{namn}</span>}
+		{LOGO ? <img src={LOGO} alt={namn} width="1000" height="167" class="h-7 md:h-10 w-auto" /> : <span class="display display--brand text-2xl md:text-4xl leading-none block">{namn}</span>}
 	</a>
 
 	<nav class="pointer-events-auto hidden md:flex items-center gap-7">
@@ -26,7 +26,7 @@ const aktiv = (lank: string) => lank !== "/" && !lank.includes("#") && path.star
 <!-- mobilmeny -->
 <div class="fixed inset-0 z-[60] bg-ink hidden flex-col px-5 py-5" data-menu>
 	<div class="flex justify-between items-center">
-		{LOGO ? <img src={LOGO} alt={namn} width="1000" height="157" class="h-7 w-auto" /> : <span class="display display--brand text-2xl">{namn}</span>}
+		{LOGO ? <img src={LOGO} alt={namn} width="1000" height="167" class="h-7 w-auto" /> : <span class="display display--brand text-2xl">{namn}</span>}
 		<button class="label border border-paper/30 px-3 py-2" aria-label="Close menu" data-menu-close>Close</button>
 	</div>
 	<ul class="flex flex-col gap-2 mt-16">
