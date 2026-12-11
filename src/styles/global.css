@@ -197,3 +197,7 @@ body::after {
 @keyframes studio-bob { 50% { transform: translateY(4px); } }
 @media (max-aspect-ratio: 4/5) { .studio__stick { aspect-ratio: auto; height: 100svh; } }
 @media (prefers-reduced-motion: reduce) { .studio__grain { animation: none; } }
+
+/* Loggan: ingen markering/drag när man håller in den */
+.logo-press { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.logo-press img { transform-origin: 50% 50%; will-change: transform; }
