@@ -14,7 +14,7 @@ const { nr = "04", full = false } = Astro.props;
 			<Image src={foto} alt="Theodore Bain" widths={[500, 900]} sizes="(max-width: 768px) 100vw, 50vw" class="w-full h-full object-cover grayscale" />
 		</div>
 		<div class="flex flex-col gap-6 md:pt-2" data-reveal style="--d:120ms">
-			<p class="display display--anton text-[clamp(2rem,3.6vw,3.5rem)] leading-[.95]">{omMig.ingress}</p>
+			<p class="display display--anton text-[clamp(2rem,3.6vw,3.5rem)] leading-[1.05]">{omMig.ingress}</p>
 			{(full ? omMig.text : omMig.text.slice(0, 1)).map((t) => <p class="text-paper/80 max-w-xl text-lg leading-relaxed">{t}</p>)}
 			<div class="flex flex-wrap gap-3 mt-4">
 				{!full && <a href="/about" class="btn">More about me <span class="arrow">→</span></a>}
