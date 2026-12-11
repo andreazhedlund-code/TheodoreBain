@@ -49,7 +49,7 @@ export async function startCrate(root: HTMLElement) {
 	const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 	// ---------- renderare, scen, kamera ----------
-	const renderer = new THREE.WebGLRenderer({ antialias: true });
+	const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); // genomskinlig: sidans egen bakgrund syns bakom
 	renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 	renderer.shadowMap.enabled = true;
 	renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -62,7 +62,7 @@ export async function startCrate(root: HTMLElement) {
 	canvas.setAttribute("aria-label", "A crate of records. Lift it and swing it to pour them out, then tap a record to listen.");
 
 	const scene = new THREE.Scene();
-	scene.background = new THREE.Color("#070707");
+	renderer.setClearColor(0x000000, 0); // ingen egen bakgrund, samma som resten av sidan
 	scene.fog = new THREE.Fog("#070707", 2, 5);
 	// mjuka reflexer i plasten och omslagen (ett neutralt "rum")
 	const pmrem = new THREE.PMREMGenerator(renderer);
@@ -85,14 +85,10 @@ export async function startCrate(root: HTMLElement) {
 	rim.position.set(1.8, 1.4, -2.2);
 	scene.add(rim);
 
-	// golv: mörk betong med lite struktur
-	const floorTex = new THREE.CanvasTexture(noiseCanvas(256));
-	floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping;
-	floorTex.repeat.set(10, 10);
-	floorTex.colorSpace = THREE.SRGBColorSpace;
+	// golv: osynligt, visar bara skuggorna (sidans svarta brusbakgrund syns igenom)
 	const floorMesh = new THREE.Mesh(
 		new THREE.PlaneGeometry(14, 14),
-		new THREE.MeshStandardMaterial({ color: "#242120", map: floorTex, roughness: 0.94, envMapIntensity: 0.12 }),
+		new THREE.ShadowMaterial({ color: 0x000000, opacity: 0.75 }),
 	);
 	floorMesh.rotation.x = -Math.PI / 2;
 	floorMesh.receiveShadow = true;
