@@ -197,3 +197,10 @@ body::after {
 @keyframes studio-bob { 50% { transform: translateY(4px); } }
 @media (max-aspect-ratio: 4/5) { .studio__stick { aspect-ratio: auto; height: 100svh; } }
 @media (prefers-reduced-motion: reduce) { .studio__grain { animation: none; } }
+
+/* Loggan i 3D (se src/scripts/logo3d.ts) */
+.logo-press { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.logo3d { position: relative; display: block; }
+.logo3d img { display: block; pointer-events: none; }
+.logo3d-canvas { position: absolute; pointer-events: none; }
+.logo-press.is-3d .logo3d__face { opacity: 0; } /* bilden finns kvar för storlek och skärmläsare */

@@ -7,8 +7,12 @@ const aktiv = (lank: string) => lank !== "/" && !lank.includes("#") && path.star
 ---
 
 <header class="fixed top-0 inset-x-0 z-50 flex items-center justify-between px-5 md:px-10 py-5 pointer-events-none transition-[background,padding,border-color] duration-300 border-b border-transparent [&.is-scrolled]:bg-ink/85 [&.is-scrolled]:backdrop-blur-md [&.is-scrolled]:py-3 [&.is-scrolled]:border-paper/10" data-header>
-	<a href="/" class="pointer-events-auto block" aria-label={`${namn} – home`}>
-		{LOGO ? <img src={LOGO} alt={namn} width="1000" height="167" class="h-7 md:h-10 w-auto" /> : <span class="display display--brand text-2xl md:text-4xl leading-none block">{namn}</span>}
+	<a href="/" class="pointer-events-auto block logo-press" aria-label={`${namn} – home`} data-logo-press>
+		{LOGO ? (
+			<span class="logo3d" data-logo-tilt>
+				<img src={LOGO} alt={namn} width="1000" height="167" class="logo3d__face h-7 md:h-10 w-auto" draggable="false" data-logo-img />
+			</span>
+		) : <span class="display display--brand text-2xl md:text-4xl leading-none block">{namn}</span>}
 	</a>
 
 	<nav class="pointer-events-auto hidden md:flex items-center gap-7">
@@ -38,6 +42,18 @@ const aktiv = (lank: string) => lank !== "/" && !lank.includes("#") && path.star
 </div>
 
 <script>
+	// Loggan som riktig 3D-modell (laddas när sidan är klar, den platta bilden visas tills dess)
+	const logoLink = document.querySelector<HTMLAnchorElement>("[data-logo-press]");
+	const logoImg = logoLink?.querySelector<HTMLImageElement>("[data-logo-img]");
+	if (logoLink && logoImg) {
+		const load = () => import("../scripts/logo3d").then((m) => m.startLogo3D(logoLink, logoImg, "/logo-2-form.svg", logoImg.currentSrc || logoImg.src)).catch(() => {});
+		if (!matchMedia("(prefers-reduced-motion: reduce)").matches) ("requestIdleCallback" in window ? requestIdleCallback(load, { timeout: 1500 }) : setTimeout(load, 300));
+		// På startsidan: skrolla mjukt upp istället för att ladda om sidan
+		logoLink.addEventListener("click", (e) => {
+			if (location.pathname === "/") { e.preventDefault(); scrollTo({ top: 0, behavior: "smooth" }); }
+		});
+	}
+
 	const header = document.querySelector<HTMLElement>("[data-header]")!;
 	const onScroll = () => header.classList.toggle("is-scrolled", scrollY > 40);
 	addEventListener("scroll", onScroll, { passive: true });
