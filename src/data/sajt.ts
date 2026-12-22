@@ -52,11 +52,8 @@ export const tjanster = [
 // Om mig
 export const omMig = {
 	rubrik: "Producer from Sweden",
-	ingress: "Placeholder: one or two sentences about who you are and the sound you make.",
-	text: [
-		"Placeholder: how you started making beats, who you’ve worked with and what makes your sound yours.",
-		"Placeholder: a new beat drops here every week, as a new vinyl on the front page.",
-	],
+	ingress: "Always make room for music. Always seek connection. Question what you think you know. That is when the magic begins to appear.",
+	text: [] as string[],
 };
 
 // Vanliga frågor
