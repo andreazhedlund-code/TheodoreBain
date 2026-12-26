@@ -47,18 +47,21 @@ const meta = [b.bpm && `${b.bpm} BPM`, b.tonart].filter(Boolean).join(" · ");
 </section>
 
 <script>
+	import { makeSeekable } from "../scripts/seekable";
 	document.querySelectorAll<HTMLElement>("[data-beat-hero]").forEach((hero) => {
 		const audio = hero.querySelector<HTMLAudioElement>("[data-audio]");
 		const stage = hero.querySelector<HTMLElement>("[data-vinyl-stage]")!;
 		const label = hero.querySelector<HTMLElement>("[data-play-text]");
 		if (!audio) return;
+		const src = audio.getAttribute("src")!;
+		const ready = () => makeSeekable(audio, src);
 		const sync = () => {
 			const playing = !audio.paused;
 			stage.dataset.playing = String(playing);
 			if (label) label.textContent = playing ? "❚❚ Pause" : "▶ Play";
 		};
 		hero.querySelectorAll("[data-play-toggle]").forEach((btn) =>
-			btn.addEventListener("click", () => (audio.paused ? audio.play() : audio.pause()))
+			btn.addEventListener("click", () => { ready(); audio.paused ? audio.play() : audio.pause(); })
 		);
 		// spolbar
 		const scrub = hero.querySelector<HTMLInputElement>("[data-scrub]")!;
@@ -80,7 +83,8 @@ const meta = [b.bpm && `${b.bpm} BPM`, b.tonart].filter(Boolean).join(" · ");
 			if (audio.duration) audio.currentTime = (Number(scrub.value) / 1000) * audio.duration;
 			cur.textContent = fmt(audio.currentTime);
 		};
-		scrub.addEventListener("pointerdown", () => (dragging = true));
+		scrub.addEventListener("pointerdown", () => { dragging = true; ready(); });
+		scrub.addEventListener("focus", ready);
 		addEventListener("pointerup", () => (dragging = false));
 		scrub.addEventListener("input", seek);
 		scrub.addEventListener("change", () => { seek(); dragging = false; });

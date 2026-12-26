@@ -1,4 +1,5 @@
 // Vinyllådan i 3D: en orange plastback med skivor i omslag.
+import { blobUrl } from "./seekable";
 // Besökaren lyfter backen och flyttar den fritt. Svingar man den lutar den och skivorna
 // glider ut; skakar man riktigt snabbt flyger de ut. Skivorna kan dras runt och spelas.
 // Three.js ritar, Rapier sköter fysiken (stabil när saker ligger i högar). Måtten är i meter.
@@ -45,6 +46,9 @@ export async function startCrate(root: HTMLElement) {
 	const barMeta = root.querySelector<HTMLElement>("[data-bar-meta]")!;
 	const barToggle = root.querySelector<HTMLButtonElement>("[data-bar-toggle]")!;
 	const barBuy = root.querySelector<HTMLAnchorElement>("[data-bar-buy]")!;
+	const barScrub = root.querySelector<HTMLInputElement>("[data-bar-scrub]")!;
+	const barCur = root.querySelector<HTMLElement>("[data-bar-cur]")!;
+	const barDur = root.querySelector<HTMLElement>("[data-bar-dur]")!;
 	const mobile = matchMedia("(pointer: coarse)").matches;
 	const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -416,7 +420,8 @@ export async function startCrate(root: HTMLElement) {
 		fly(it, true, 850);
 		await wait(900);
 		if (my !== seq) return;
-		audio.src = it.audio;
+		try { audio.src = await blobUrl(it.audio); } catch { audio.src = it.audio; } // spolbar kopia
+		if (my !== seq) return;
 		audio.load();
 		await tweenTo("swing", 1, 750);
 		if (my !== seq) return;
@@ -445,6 +450,27 @@ export async function startCrate(root: HTMLElement) {
 		if (onDeck) { if (!deckBusy) { if (deckState.swing < 0.99) { audio.currentTime = 0; tweenTo("swing", 1, 700).then(() => audio.play().catch(() => {})); } else audio.paused ? audio.play().catch(() => {}) : audio.pause(); } }
 		else flash("Tap a record, or drag one onto the deck");
 	}
+	// spolbar i listen längst ner
+	const fmt = (t: number) => (isFinite(t) ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}` : "–:––");
+	let scrubbing = false;
+	const paintSeek = () => {
+		const p = audio.duration ? audio.currentTime / audio.duration : 0;
+		if (!scrubbing) barScrub.value = String(Math.round(p * 1000));
+		barScrub.style.setProperty("--p", `${(Number(barScrub.value) / 10).toFixed(2)}%`);
+		barCur.textContent = fmt(audio.currentTime);
+		barDur.textContent = fmt(audio.duration);
+	};
+	audio.addEventListener("timeupdate", paintSeek);
+	audio.addEventListener("loadedmetadata", paintSeek);
+	audio.addEventListener("emptied", paintSeek);
+	const seekTo = () => {
+		if (audio.duration) audio.currentTime = (Number(barScrub.value) / 1000) * audio.duration;
+		paintSeek();
+	};
+	barScrub.addEventListener("pointerdown", (e) => { e.stopPropagation(); scrubbing = true; });
+	addEventListener("pointerup", () => (scrubbing = false));
+	barScrub.addEventListener("input", seekTo);
+	barScrub.addEventListener("change", () => { seekTo(); scrubbing = false; });
 	audio.addEventListener("play", syncBar);
 	audio.addEventListener("pause", syncBar);
 	barToggle.addEventListener("click", () => { if (onDeck) deckTap(); });
