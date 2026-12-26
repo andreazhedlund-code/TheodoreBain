@@ -25,9 +25,12 @@ const records = await Promise.all(
 		const b = beat.data;
 		const bild = b.vinyl ?? b.etikett;
 		const img = bild ? await getImage({ src: bild, width: 768, format: "webp" }) : null;
+		const omslag = b.omslag ? await getImage({ src: b.omslag, width: 768, format: "webp" }) : null;
 		return {
 			title: b.titel,
-			meta: [b.bpm && `${b.bpm} BPM`, b.tonart].filter(Boolean).join(" · "),
+			meta: [b.demo && "Demo · for testing", b.bpm && `${b.bpm} BPM`, b.tonart].filter(Boolean).join(" · "),
+			cover: omslag?.src,
+			demo: b.demo,
 			src: img?.src,
 			audio: b.ljud,
 			href: `/beats/${beat.id}`,
@@ -37,7 +40,7 @@ const records = await Promise.all(
 	}),
 );
 for (let n = records.length + 1; records.length < MINST_ANTAL; n++) {
-	records.push({ title: `No. ${String(n).padStart(3, "0")}`, meta: "Coming soon", src: undefined, audio: undefined, href: "", buy: undefined, soon: true });
+	records.push({ title: `No. ${String(n).padStart(3, "0")}`, meta: "Coming soon", cover: undefined, demo: false, src: undefined, audio: undefined, href: "", buy: undefined, soon: true });
 }
 ---
 

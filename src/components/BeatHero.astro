@@ -15,7 +15,7 @@ const meta = [b.bpm && `${b.bpm} BPM`, b.tonart].filter(Boolean).join(" · ");
 	</button>
 
 	<div class="text-center flex flex-col items-center gap-3">
-		<p class="label text-dim" data-reveal>{eyebrow}{meta && <> · {meta}</>}</p>
+		<p class="label text-dim" data-reveal>{b.demo ? <span class="text-accent">Test record</span> : eyebrow}{meta && <> · {meta}</>}</p>
 		<h1 class="display text-[clamp(2.75rem,7vw,6.5rem)]" data-reveal style="--d:100ms">{b.titel}</h1>
 		<div class="flex flex-wrap justify-center gap-3 mt-2" data-reveal style="--d:200ms">
 			{b.ljud && (
@@ -30,6 +30,9 @@ const meta = [b.bpm && `${b.bpm} BPM`, b.tonart].filter(Boolean).join(" · ");
 				<a href="/crate" class="btn">Dig through the crate <span class="arrow">→</span></a>
 			)}
 		</div>
+		{b.demo && (
+			<p class="label text-dim max-w-md" data-reveal style="--d:250ms">Demo artwork and demo track, here only to test the site.</p>
+		)}
 		{b.ljud && (
 			<div class="w-[min(80vw,520px)] flex items-center gap-4 label text-dim mt-3">
 				<span data-time-cur class="tabular-nums w-10 text-right">0:00</span>

@@ -8,7 +8,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { buildDeck, DECK, PLATTER_TOP } from "./deck3d";
 
-type Rec = { title: string; meta: string; src?: string; audio?: string; href: string; buy?: string; soon: boolean };
+type Rec = { title: string; meta: string; src?: string; cover?: string; demo?: boolean; audio?: string; href: string; buy?: string; soon: boolean };
 
 // ---------- mått och känsla ----------
 const SLEEVE = 0.315; // ett LP-omslag är 31,5 cm
@@ -193,13 +193,19 @@ export async function startCrate(root: HTMLElement) {
 		sleeve.castShadow = true; sleeve.receiveShadow = true;
 		group.add(sleeve);
 
+		// eget omslag (record sleeve) ritas på fodralet när bilden har laddat
+		let vinylImg: HTMLImageElement | undefined;
+		if (rec.cover) loader.load(rec.cover, (tex) => {
+			coverTex.image = coverCanvas(rec, i, vinylImg, tex.image as HTMLImageElement);
+			coverTex.needsUpdate = true;
+		});
 		// skivan ligger inne i omslaget och glider ut när den spelas
 		let discTop: THREE.Material;
 		if (rec.src) {
 			const t = loader.load(rec.src, (tex) => {
 				// den riktiga vinylen ritas på omslaget när bilden har laddat
-				coverTex.image = coverCanvas(rec, i, tex.image as HTMLImageElement);
-				coverTex.needsUpdate = true;
+				vinylImg = tex.image as HTMLImageElement;
+				if (!rec.cover) { coverTex.image = coverCanvas(rec, i, vinylImg); coverTex.needsUpdate = true; }
 			});
 			t.colorSpace = THREE.SRGBColorSpace;
 			discTop = new THREE.MeshStandardMaterial({ map: t, roughness: 0.3, metalness: 0.35, transparent: true, alphaTest: 0.5 });
@@ -218,7 +224,7 @@ export async function startCrate(root: HTMLElement) {
 		return { ...rec, group, sleeve, disc, body: null, col: null, inCrate: true, slot: i, out: 0, spin: 0, born: 0, nudged: 0, nudges: 0, face: 1, steerUntil: 0 };
 	});
 	// riktiga beats längst fram, så de syns och åker ut först
-	const order = [...items].sort((a, b) => Number(a.soon) - Number(b.soon));
+	const order = [...items].sort((a, b) => Number(a.soon) - Number(b.soon) || Number(!!b.demo) - Number(!!a.demo));
 	order.forEach((it, i) => (it.slot = i));
 	const queue = [...order];
 	function placeInCrate(it: Item, lean: number) {
@@ -933,12 +939,14 @@ function labelCanvas() {
 	return c;
 }
 
-function coverCanvas(rec: Rec, i: number, vinyl?: HTMLImageElement) {
+function coverCanvas(rec: Rec, i: number, vinyl?: HTMLImageElement, sleeveArt?: HTMLImageElement) {
 	const S = 512;
 	const c = document.createElement("canvas");
 	c.width = c.height = S;
 	const g = c.getContext("2d")!;
-	if (!rec.soon) {
+	if (sleeveArt) {
+		g.drawImage(sleeveArt, 0, 0, S, S);
+	} else if (!rec.soon) {
 		g.fillStyle = "#0c0c0c"; g.fillRect(0, 0, S, S);
 		if (vinyl) g.drawImage(vinyl, S * 0.12, S * 0.06, S * 0.88, S * 0.88);
 		const grd = g.createLinearGradient(0, S * 0.55, 0, S);
@@ -969,6 +977,19 @@ function coverCanvas(rec: Rec, i: number, vinyl?: HTMLImageElement) {
 		g.font = "22px 'JetBrains Mono', monospace";
 		g.fillText("THEODORE BAIN", 32, 48);
 		g.fillText("COMING SOON", 32, S - 34);
+	}
+	// demo: en röd rund klisterlapp så man ser vilken skiva som går att testa
+	if (rec.demo) {
+		const cx = S * 0.8, cy = S * 0.2, r = S * 0.14;
+		g.save();
+		g.shadowColor = "rgba(0,0,0,.45)"; g.shadowBlur = 10; g.shadowOffsetY = 3;
+		g.fillStyle = "#d33a2c"; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
+		g.restore();
+		g.translate(cx, cy); g.rotate(-0.25);
+		g.fillStyle = "#fff"; g.textAlign = "center";
+		g.font = "40px Comico, Anton, sans-serif"; g.fillText("DEMO", 0, 6);
+		g.font = "15px 'JetBrains Mono', monospace"; g.fillText("PLAY ME", 0, 30);
+		g.setTransform(1, 0, 0, 1, 0, 0); g.textAlign = "start";
 	}
 	// lite slitage
 	for (let k = 0; k < 500; k++) { g.fillStyle = `rgba(255,255,255,${Math.random() * 0.05})`; g.fillRect(Math.random() * S, Math.random() * S, 2, 2); }

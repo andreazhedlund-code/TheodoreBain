@@ -6,4 +6,5 @@ tonart: "Ebm"
 vinyl: ./vinyl.png
 ljud: "/audio/no-001.mp3"
 taggar: []
+utkast: true # dold medan demot visas
 ---
