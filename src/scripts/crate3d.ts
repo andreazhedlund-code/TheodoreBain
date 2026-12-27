@@ -1,4 +1,5 @@
 // Vinyllådan i 3D: en orange plastback med skivor i omslag.
+import { blobUrl } from "./seekable";
 // Besökaren lyfter backen och flyttar den fritt. Svingar man den lutar den och skivorna
 // glider ut; skakar man riktigt snabbt flyger de ut. Skivorna kan dras runt och spelas.
 // Three.js ritar, Rapier sköter fysiken (stabil när saker ligger i högar). Måtten är i meter.
@@ -8,7 +9,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { buildDeck, DECK, PLATTER_TOP } from "./deck3d";
 
-type Rec = { title: string; meta: string; src?: string; audio?: string; href: string; buy?: string; soon: boolean };
+type Rec = { title: string; meta: string; src?: string; cover?: string; demo?: boolean; audio?: string; href: string; buy?: string; soon: boolean };
 
 // ---------- mått och känsla ----------
 const SLEEVE = 0.315; // ett LP-omslag är 31,5 cm
@@ -45,6 +46,9 @@ export async function startCrate(root: HTMLElement) {
 	const barMeta = root.querySelector<HTMLElement>("[data-bar-meta]")!;
 	const barToggle = root.querySelector<HTMLButtonElement>("[data-bar-toggle]")!;
 	const barBuy = root.querySelector<HTMLAnchorElement>("[data-bar-buy]")!;
+	const barScrub = root.querySelector<HTMLInputElement>("[data-bar-scrub]")!;
+	const barCur = root.querySelector<HTMLElement>("[data-bar-cur]")!;
+	const barDur = root.querySelector<HTMLElement>("[data-bar-dur]")!;
 	const mobile = matchMedia("(pointer: coarse)").matches;
 	const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -193,13 +197,19 @@ export async function startCrate(root: HTMLElement) {
 		sleeve.castShadow = true; sleeve.receiveShadow = true;
 		group.add(sleeve);
 
+		// eget omslag (record sleeve) ritas på fodralet när bilden har laddat
+		let vinylImg: HTMLImageElement | undefined;
+		if (rec.cover) loader.load(rec.cover, (tex) => {
+			coverTex.image = coverCanvas(rec, i, vinylImg, tex.image as HTMLImageElement);
+			coverTex.needsUpdate = true;
+		});
 		// skivan ligger inne i omslaget och glider ut när den spelas
 		let discTop: THREE.Material;
 		if (rec.src) {
 			const t = loader.load(rec.src, (tex) => {
 				// den riktiga vinylen ritas på omslaget när bilden har laddat
-				coverTex.image = coverCanvas(rec, i, tex.image as HTMLImageElement);
-				coverTex.needsUpdate = true;
+				vinylImg = tex.image as HTMLImageElement;
+				if (!rec.cover) { coverTex.image = coverCanvas(rec, i, vinylImg); coverTex.needsUpdate = true; }
 			});
 			t.colorSpace = THREE.SRGBColorSpace;
 			discTop = new THREE.MeshStandardMaterial({ map: t, roughness: 0.3, metalness: 0.35, transparent: true, alphaTest: 0.5 });
@@ -218,7 +228,7 @@ export async function startCrate(root: HTMLElement) {
 		return { ...rec, group, sleeve, disc, body: null, col: null, inCrate: true, slot: i, out: 0, spin: 0, born: 0, nudged: 0, nudges: 0, face: 1, steerUntil: 0 };
 	});
 	// riktiga beats längst fram, så de syns och åker ut först
-	const order = [...items].sort((a, b) => Number(a.soon) - Number(b.soon));
+	const order = [...items].sort((a, b) => Number(a.soon) - Number(b.soon) || Number(!!b.demo) - Number(!!a.demo));
 	order.forEach((it, i) => (it.slot = i));
 	const queue = [...order];
 	function placeInCrate(it: Item, lean: number) {
@@ -410,7 +420,8 @@ export async function startCrate(root: HTMLElement) {
 		fly(it, true, 850);
 		await wait(900);
 		if (my !== seq) return;
-		audio.src = it.audio;
+		try { audio.src = await blobUrl(it.audio); } catch { audio.src = it.audio; } // spolbar kopia
+		if (my !== seq) return;
 		audio.load();
 		await tweenTo("swing", 1, 750);
 		if (my !== seq) return;
@@ -439,6 +450,27 @@ export async function startCrate(root: HTMLElement) {
 		if (onDeck) { if (!deckBusy) { if (deckState.swing < 0.99) { audio.currentTime = 0; tweenTo("swing", 1, 700).then(() => audio.play().catch(() => {})); } else audio.paused ? audio.play().catch(() => {}) : audio.pause(); } }
 		else flash("Tap a record, or drag one onto the deck");
 	}
+	// spolbar i listen längst ner
+	const fmt = (t: number) => (isFinite(t) ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}` : "–:––");
+	let scrubbing = false;
+	const paintSeek = () => {
+		const p = audio.duration ? audio.currentTime / audio.duration : 0;
+		if (!scrubbing) barScrub.value = String(Math.round(p * 1000));
+		barScrub.style.setProperty("--p", `${(Number(barScrub.value) / 10).toFixed(2)}%`);
+		barCur.textContent = fmt(audio.currentTime);
+		barDur.textContent = fmt(audio.duration);
+	};
+	audio.addEventListener("timeupdate", paintSeek);
+	audio.addEventListener("loadedmetadata", paintSeek);
+	audio.addEventListener("emptied", paintSeek);
+	const seekTo = () => {
+		if (audio.duration) audio.currentTime = (Number(barScrub.value) / 1000) * audio.duration;
+		paintSeek();
+	};
+	barScrub.addEventListener("pointerdown", (e) => { e.stopPropagation(); scrubbing = true; });
+	addEventListener("pointerup", () => (scrubbing = false));
+	barScrub.addEventListener("input", seekTo);
+	barScrub.addEventListener("change", () => { seekTo(); scrubbing = false; });
 	audio.addEventListener("play", syncBar);
 	audio.addEventListener("pause", syncBar);
 	barToggle.addEventListener("click", () => { if (onDeck) deckTap(); });
@@ -933,12 +965,14 @@ function labelCanvas() {
 	return c;
 }
 
-function coverCanvas(rec: Rec, i: number, vinyl?: HTMLImageElement) {
+function coverCanvas(rec: Rec, i: number, vinyl?: HTMLImageElement, sleeveArt?: HTMLImageElement) {
 	const S = 512;
 	const c = document.createElement("canvas");
 	c.width = c.height = S;
 	const g = c.getContext("2d")!;
-	if (!rec.soon) {
+	if (sleeveArt) {
+		g.drawImage(sleeveArt, 0, 0, S, S);
+	} else if (!rec.soon) {
 		g.fillStyle = "#0c0c0c"; g.fillRect(0, 0, S, S);
 		if (vinyl) g.drawImage(vinyl, S * 0.12, S * 0.06, S * 0.88, S * 0.88);
 		const grd = g.createLinearGradient(0, S * 0.55, 0, S);
@@ -969,6 +1003,19 @@ function coverCanvas(rec: Rec, i: number, vinyl?: HTMLImageElement) {
 		g.font = "22px 'JetBrains Mono', monospace";
 		g.fillText("THEODORE BAIN", 32, 48);
 		g.fillText("COMING SOON", 32, S - 34);
+	}
+	// demo: en röd rund klisterlapp så man ser vilken skiva som går att testa
+	if (rec.demo) {
+		const cx = S * 0.8, cy = S * 0.2, r = S * 0.14;
+		g.save();
+		g.shadowColor = "rgba(0,0,0,.45)"; g.shadowBlur = 10; g.shadowOffsetY = 3;
+		g.fillStyle = "#d33a2c"; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
+		g.restore();
+		g.translate(cx, cy); g.rotate(-0.25);
+		g.fillStyle = "#fff"; g.textAlign = "center";
+		g.font = "40px Comico, Anton, sans-serif"; g.fillText("DEMO", 0, 6);
+		g.font = "15px 'JetBrains Mono', monospace"; g.fillText("PLAY ME", 0, 30);
+		g.setTransform(1, 0, 0, 1, 0, 0); g.textAlign = "start";
 	}
 	// lite slitage
 	for (let k = 0; k < 500; k++) { g.fillStyle = `rgba(255,255,255,${Math.random() * 0.05})`; g.fillRect(Math.random() * S, Math.random() * S, 2, 2); }

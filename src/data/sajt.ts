@@ -52,7 +52,7 @@ export const tjanster = [
 // Om mig
 export const omMig = {
 	rubrik: "Producer from Sweden",
-	ingress: "Always make room for music. Always seek connection. Question what you think you know. That is when the magic begins to appear.",
+	ingress: "Always make room for music. Always seek connection. That is when the magic begins to appear.",
 	text: [] as string[],
 };
 

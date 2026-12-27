@@ -18,6 +18,7 @@ const beats = defineCollection({
         kopLank: z.string().optional(),  // länk till beatet på Airbit
         taggar: z.array(z.string()).default([]),
         utkast: z.boolean().default(false), // true = visas inte på sidan
+        demo: z.boolean().default(false),   // true = märks som demo (omslag och låt bara för att testa sidan)
     }).refine((b) => b.vinyl || b.etikett, { message: "Ange antingen vinyl eller etikett" }),
 });
 

@@ -25,9 +25,12 @@ const records = await Promise.all(
 		const b = beat.data;
 		const bild = b.vinyl ?? b.etikett;
 		const img = bild ? await getImage({ src: bild, width: 768, format: "webp" }) : null;
+		const omslag = b.omslag ? await getImage({ src: b.omslag, width: 768, format: "webp" }) : null;
 		return {
 			title: b.titel,
-			meta: [b.bpm && `${b.bpm} BPM`, b.tonart].filter(Boolean).join(" · "),
+			meta: [b.demo && "Demo · for testing", b.bpm && `${b.bpm} BPM`, b.tonart].filter(Boolean).join(" · "),
+			cover: omslag?.src,
+			demo: b.demo,
 			src: img?.src,
 			audio: b.ljud,
 			href: `/beats/${beat.id}`,
@@ -37,7 +40,7 @@ const records = await Promise.all(
 	}),
 );
 for (let n = records.length + 1; records.length < MINST_ANTAL; n++) {
-	records.push({ title: `No. ${String(n).padStart(3, "0")}`, meta: "Coming soon", src: undefined, audio: undefined, href: "", buy: undefined, soon: true });
+	records.push({ title: `No. ${String(n).padStart(3, "0")}`, meta: "Coming soon", cover: undefined, demo: false, src: undefined, audio: undefined, href: "", buy: undefined, soon: true });
 }
 ---
 
@@ -68,6 +71,11 @@ for (let n = records.length + 1; records.length < MINST_ANTAL; n++) {
 			<div class="min-w-0">
 				<a class="display text-2xl md:text-3xl truncate block hover:text-accent transition-colors" data-bar-link data-bar-title></a>
 				<p class="label text-dim whitespace-nowrap" data-bar-meta></p>
+			</div>
+			<div class="crate-bar__seek label text-dim">
+				<span data-bar-cur class="tabular-nums">0:00</span>
+				<input type="range" min="0" max="1000" value="0" step="1" class="scrub flex-1" aria-label="Seek" data-bar-scrub />
+				<span data-bar-dur class="tabular-nums">–:––</span>
 			</div>
 			<div class="flex gap-2 shrink-0">
 				<button type="button" class="btn !px-3 md:!px-4" data-bar-toggle>❚❚</button>
@@ -135,6 +143,9 @@ for (let n = records.length + 1; records.length < MINST_ANTAL; n++) {
 		border: 1px solid color-mix(in srgb, var(--color-paper) 15%, transparent);
 	}
 	.crate-bar[hidden] { display: none; }
+	.crate-bar { flex-wrap: wrap; }
+	.crate-bar__seek { order: 3; flex: 1 0 100%; display: flex; align-items: center; gap: .75rem; }
+	.crate-bar__seek .scrub { --p: 0%; }
 </style>
 
 <script>
